@@ -453,6 +453,9 @@ func findingRevision(comment Comment, observation Observation) (string, string) 
 	if comment.OriginalCommitID != nil {
 		anchor = *comment.OriginalCommitID
 	}
+	if anchor == "" {
+		return findingAtCommentTime(comment, observation.Record)
+	}
 	var exact []string
 	for _, artifact := range observation.Artifacts {
 		var provenance struct {
@@ -469,6 +472,20 @@ func findingRevision(comment Comment, observation Observation) (string, string) 
 		return exact[0], "recorded analyzed revision"
 	}
 	return anchor, "reconstructed from review anchor; analyzed revision unverified"
+}
+
+func findingAtCommentTime(comment Comment, record PullRequestRecord) (string, string) {
+	var latest Commit
+	for _, commit := range record.Commits {
+		if commit.SHA == "" || commit.CommittedAt.After(comment.CreatedAt) || !commit.CommittedAt.After(latest.CommittedAt) {
+			continue
+		}
+		latest = commit
+	}
+	if latest.SHA == "" {
+		return "", ""
+	}
+	return latest.SHA, "reconstructed from pull request head at comment time; analyzed revision unverified"
 }
 
 func reactionGroup(record PullRequestRecord, kind CommentKind, id int64) string {
