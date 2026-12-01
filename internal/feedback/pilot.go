@@ -31,6 +31,7 @@ func (s *stringList) String() string         { return strings.Join(*s, ",") }
 func (s *stringList) Set(value string) error { *s = append(*s, value); return nil }
 
 type PilotOptions struct {
+	revisionCache      *revisionCache
 	Repository         string        `json:"repository"`
 	Store              string        `json:"store"`
 	Out                string        `json:"out"`

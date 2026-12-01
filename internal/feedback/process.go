@@ -35,6 +35,7 @@ type CommandResult struct {
 	Stdout        string   `json:"stdout"`
 	Stderr        string   `json:"stderr"`
 	Error         string   `json:"error,omitempty"`
+	ReusedFrom    string   `json:"reused_from,omitempty"`
 	EvidenceValid bool     `json:"evidence_valid,omitempty"`
 }
 

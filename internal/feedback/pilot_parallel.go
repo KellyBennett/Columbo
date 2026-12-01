@@ -17,6 +17,7 @@ type pilotRunner struct {
 
 func runPilotCases(ctx context.Context, options PilotOptions, cases []PilotCase, out io.Writer) int {
 	runner := &pilotRunner{options: options, cases: cases, out: out}
+	runner.options.revisionCache = newRevisionCache()
 	indices := make(chan int)
 	var workers sync.WaitGroup
 	for range max(options.Parallel, 1) {
