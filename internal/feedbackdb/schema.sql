@@ -32,7 +32,7 @@ CREATE TABLE comments (
  updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'),
  case_id TEXT CHECK (length(case_id) > 0),
  role TEXT CHECK (length(role) > 0),
- state TEXT CHECK (state IN ('open', 'cleared')),
+ state TEXT CHECK (state IN ('open', 'clearing', 'cleared')),
  rule TEXT CHECK (length(rule) > 0),
  first_seen TEXT NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'),
  last_seen TEXT NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'),

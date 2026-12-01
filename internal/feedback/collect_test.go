@@ -149,6 +149,25 @@ func TestCollectStoresAPullRequestAndConvergesOnRerun(t *testing.T) {
 	require.Equal(t, []string{"501"}, reactions)
 }
 
+func TestCollectDiscoversAPullRequestWithOnlyAClearingFinding(t *testing.T) {
+	fake, server := newFakeGitHub(t)
+	store := filepath.Join(t.TempDir(), "feedback.sqlite")
+	fake.set("/repos/o/r/issues/comments", "[]")
+	for _, route := range []string{"/repos/o/r/pulls/comments", "/repos/o/r/pulls/1/comments?page=1"} {
+		fake.set(route, strings.ReplaceAll(fake.responses[route], "state=cleared", "state=clearing"))
+	}
+
+	t.Setenv("GH_TOKEN", "test-token")
+	var stdout, stderr bytes.Buffer
+	exit := Main([]string{"collect", "--repo", "o/r", "--store", store, "--api-url", server.URL}, &stdout, &stderr, DefaultEnvironment())
+	require.Zero(t, exit, stderr.String())
+	require.Equal(t, "o/r: 1 pull request, 3 comments, 2 reactions, 1 miss\n", stdout.String())
+	rules, err := openStore(t, store).Queries().FindingRules(context.Background())
+	require.NoError(t, err)
+	rule := "long-parameter-list"
+	require.Equal(t, []*string{&rule}, rules)
+}
+
 func TestCollectOnlyReadsAndAsksForCommentsSinceTheLastScan(t *testing.T) {
 	fake, server := newFakeGitHub(t)
 	store := filepath.Join(t.TempDir(), "feedback.sqlite")
