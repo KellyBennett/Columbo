@@ -444,6 +444,14 @@ func (o PilotOptions) validateRevision(ctx context.Context, dir, prefix string, 
 }
 
 func (o PilotOptions) runChecks(ctx context.Context, dir, prefix string, scope TestScope) []CommandResult {
+	if o.checkSlots != nil {
+		select {
+		case o.checkSlots <- struct{}{}:
+			defer func() { <-o.checkSlots }()
+		case <-ctx.Done():
+			return []CommandResult{{Exit: -1, Error: ctx.Err().Error()}}
+		}
+	}
 	var results []CommandResult
 	for i, check := range o.checkCommands(scope) {
 		results = append(results, runTrialCommand(ctx, filepath.Join(dir, o.Module), []string{"/bin/sh", "-c", check}, "", prefix+"-check-"+strconv.Itoa(i+1), o.CheckTimeout, o.PassEnv...))

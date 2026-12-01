@@ -67,6 +67,7 @@ esac
 		require.ErrorContains(t, Pilot(context.Background(), options, &out), "1 trials incomplete", out.String())
 		require.Contains(t, out.String(), "C-2 (thumbs-up): incomplete")
 		require.NoError(t, os.WriteFile(ready, nil, 0o600))
+		options.CheckParallel = 1
 		require.NoError(t, Pilot(context.Background(), options, &out), out.String())
 		var plan PilotPlan
 		data, err := os.ReadFile(filepath.Join(options.Out, "plan.json"))

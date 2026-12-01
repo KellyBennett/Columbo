@@ -16,6 +16,9 @@ type pilotRunner struct {
 }
 
 func runPilotCases(ctx context.Context, options PilotOptions, cases []PilotCase, out io.Writer) int {
+	if options.CheckParallel > 0 {
+		options.checkSlots = make(chan struct{}, options.CheckParallel)
+	}
 	runner := &pilotRunner{options: options, cases: cases, out: out}
 	indices := make(chan int)
 	var workers sync.WaitGroup

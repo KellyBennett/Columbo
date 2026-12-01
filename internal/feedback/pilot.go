@@ -31,6 +31,7 @@ func (s *stringList) String() string         { return strings.Join(*s, ",") }
 func (s *stringList) Set(value string) error { *s = append(*s, value); return nil }
 
 type PilotOptions struct {
+	checkSlots         chan struct{}
 	Repository         string        `json:"repository"`
 	Store              string        `json:"store"`
 	Out                string        `json:"out"`
@@ -57,6 +58,7 @@ type PilotOptions struct {
 	ConfigSHA256       string        `json:"config_sha256,omitempty"`
 	FullTests          bool          `json:"full_tests"`
 	Parallel           int           `json:"-"`
+	CheckParallel      int           `json:"-"`
 }
 
 type PilotCase struct {
@@ -114,10 +116,14 @@ func (c cli) pilot(args []string) int {
 	flags.StringVar(&o.Module, "module", ".", "Go module subdirectory relative to the repository")
 	flags.Var(&o.PassEnv, "pass-env", "additional environment variable name to pass to agents and checks; repeat for more")
 	flags.IntVar(&o.Parallel, "parallel", 1, "number of trials to run at once")
+	flags.IntVar(&o.CheckParallel, "check-parallel", 0, "limit concurrent trials running validation checks; 0 uses the trial limit")
 	flags.BoolVar(&o.FullTests, "full-tests", false, "run the default go test check on the whole module instead of affected packages")
 	flags.StringVar(&o.Config, "config", "", "configuration path within the module (default captured CI config, then .columbo.yml)")
 	if err := flags.Parse(args); err != nil {
 		return 2
+	}
+	if o.CheckParallel < 0 {
+		return c.fail(2, errors.New("--check-parallel must be non-negative"))
 	}
 	if flags.NArg() != 0 || !repositoryPattern.MatchString(o.Repository) || o.Out == "" || o.Limit < 1 || o.Parallel < 1 || o.Turns < 1 || o.Attempts < 1 || o.Timeout <= 0 || o.CheckTimeout <= 0 {
 		return c.fail(2, errors.New("pilot requires --repo owner/name, --out path, and positive limits"))
