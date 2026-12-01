@@ -268,9 +268,17 @@ func (t *pilotTrial) evaluateCandidate(ctx context.Context, attempt *Refactoring
 		return err
 	}
 	attempt.Gofmt, attempt.Unformatted = t.options.unformattedFiles(ctx, t.candidate, prefix, own)
-	attempt.TestScope, attempt.Checks = t.options.validateRevision(ctx, t.candidate, prefix, t.result.ChangedPaths)
+	attempt.TestScope, attempt.Checks = t.revisionOptions(t.candidate).validateRevision(ctx, t.candidate, prefix, t.result.ChangedPaths)
 	attempt.Columbo, attempt.Target = t.analyzeWithTarget(ctx, t.candidate, prefix+"-columbo", t.candidateRenames)
 	return nil
+}
+
+func (t *pilotTrial) revisionOptions(dir string) PilotOptions {
+	options := t.options
+	if dir == t.candidate {
+		options.revisionCache = nil
+	}
+	return options
 }
 
 func (t *pilotTrial) refactoringCall(prefix string) agentCall {

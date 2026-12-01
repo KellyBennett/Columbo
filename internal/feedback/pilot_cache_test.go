@@ -137,7 +137,7 @@ func TestPilotAnalysisReusesFindingsAndCopiesOutputs(t *testing.T) {
 	require.NoError(t, err)
 	analyzer := executable(t, filepath.Join(root, "analyzer"), shellQuote(self)+" -test.run=TestPilotAnalyzerHelper -- \"$@\"\nc=$?; [ \"$c\" = 0 ] && exit 1; exit \"$c\"\n")
 	opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", Columbo: analyzer, CheckTimeout: 30 * time.Second}
-	firstPrefix, secondPrefix := filepath.Join(root, "one"), filepath.Join(root, "two")
+	firstPrefix, secondPrefix := filepath.Join(root, "baseline-columbo"), filepath.Join(root, "two")
 	first := analyzeRevision(ctx, opts, dir, firstPrefix)
 	require.True(t, analyzerRan(first), first.Error)
 	require.Equal(t, 1, first.Exit)
@@ -151,6 +151,15 @@ func TestPilotAnalysisReusesFindingsAndCopiesOutputs(t *testing.T) {
 		require.NoError(t, err)
 		assertEvidence(t, secondPrefix+suffix, string(expected))
 	}
+	opts.Checks = stringList{"true"}
+	require.True(t, commandPassed(opts.runChecks(ctx, dir, filepath.Join(root, "baseline"), TestScope{})[0]))
+	trial := pilotTrial{options: opts, candidate: dir, root: root, finding: PilotCase{Before: head}, result: TrialResult{BaselineColumbo: first}}
+	var attempt RefactoringAttempt
+	require.NoError(t, trial.evaluateCandidate(ctx, &attempt, filepath.Join(root, "candidate")))
+	require.True(t, checksPassed(attempt.Checks))
+	require.Empty(t, attempt.Checks[0].ReusedFrom)
+	require.True(t, analyzerRan(attempt.Columbo))
+	require.Empty(t, attempt.Columbo.ReusedFrom)
 }
 
 func assertEvidence(t *testing.T, path, expected string) {

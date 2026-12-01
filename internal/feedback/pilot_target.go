@@ -113,7 +113,7 @@ func (t *pilotTrial) observeTarget(revision CommandResult, prefix string, rename
 }
 
 func (t *pilotTrial) analyzeWithTarget(ctx context.Context, dir, prefix string, renames func(context.Context) (pathRenames, error)) (CommandResult, *TargetOutcome) {
-	columbo := analyzeRevision(ctx, t.options, dir, prefix)
+	columbo := analyzeRevision(ctx, t.revisionOptions(dir), dir, prefix)
 	found, err := renames(ctx)
 	return columbo, t.observeTarget(columbo, prefix, found, err)
 }
