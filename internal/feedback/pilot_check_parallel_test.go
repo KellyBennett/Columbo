@@ -67,10 +67,15 @@ func testPilotValidationSlots(t *testing.T, exceedTimeout bool) {
 
 	holder := slotTrialResult(t, options.Out, "first")
 	queued := slotTrialResult(t, options.Out, "second")
-	require.Len(t, holder.ActualChecks, 3)
+	require.Len(t, holder.ActualChecks, len(options.Checks))
 	require.Equal(t, exceedTimeout, holder.ActualChecks[0].TimedOut)
-	require.True(t, checksPassed(holder.ActualChecks[1:]), "%+v", holder.ActualChecks)
-	require.Len(t, queued.ActualChecks, 3)
+	if exceedTimeout {
+		for _, check := range holder.ActualChecks[1 : len(holder.ActualChecks)-1] {
+			require.True(t, commandPassed(check) || check.TimedOut, "%+v", check)
+		}
+	}
+	require.True(t, commandPassed(holder.ActualChecks[len(holder.ActualChecks)-1]), "%+v", holder.ActualChecks)
+	require.Len(t, queued.ActualChecks, len(options.Checks))
 	require.True(t, checksPassed(queued.ActualChecks), "%+v", queued.ActualChecks)
 	require.True(t, checksPassed(queued.BaselineChecks), "%+v", queued.BaselineChecks)
 }
@@ -136,19 +141,15 @@ func pilotSlotCommands(root string, exceedTimeout bool) stringList {
 	start := shellQuote(filepath.Join(root, "start"))
 	release := shellQuote(filepath.Join(root, "release"))
 	holder := "touch " + start + "; while [ ! -f " + release + " ]; do sleep 0.02; done"
-	first, second := holder, ":"
-	if exceedTimeout {
-		first, second = "touch "+start+"; sleep 60", holder
-	}
 	actual := func(s string) string { return `case "$PWD" in */actual) ` + s + ";; esac" }
 	forHolder := func(s string) string {
 		return `case "$PWD" in */trials/first/*) ` + s + ";; esac"
 	}
-	return stringList{
-		actual("mkdir " + resource + " || exit 1; " + forHolder(first)),
-		actual(forHolder(second)),
-		actual("rmdir " + resource),
+	checks := stringList{actual("mkdir " + resource + " || exit 1; " + forHolder(holder))}
+	if exceedTimeout {
+		checks = append(checks, actual(forHolder(holder)), actual(forHolder(holder)))
 	}
+	return append(checks, actual(forHolder("test -f "+release+" || exit 1")+"; rmdir "+resource))
 }
 
 func slotTrialResult(t *testing.T, out, id string) TrialResult {
