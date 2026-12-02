@@ -3,7 +3,6 @@ package feedback
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -127,12 +126,10 @@ func TestCollectStoresAPullRequestAndConvergesOnRerun(t *testing.T) {
 
 	out := collectAt(t, server, store, "2026-02-01T00:00:00Z")
 	require.Equal(t, "o/r: 1 pull request, 3 comments, 2 reactions, 1 miss\n", out)
-	db, err := sql.Open("sqlite", store+"?mode=ro")
-	require.NoError(t, err)
-	defer db.Close()
-	var state string
-	require.NoError(t, db.QueryRow("SELECT state FROM comments WHERE kind = 'review' AND id = 11").Scan(&state))
-	require.Equal(t, "clearing", state)
+	runSQLiteProbe(t, `
+with sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True) as db:
+    assert db.execute("SELECT state FROM comments WHERE kind='review' AND id=11").fetchone() == ('clearing',)
+`, store)
 	first := storedRows(t, store)
 	require.Equal(t, map[string]int{"repository": 1, "pull_request": 1, "comment": 3, "reaction": 2, "commit": 2, "commit_file": 2, "suppression": 1}, tableCounts(first))
 
