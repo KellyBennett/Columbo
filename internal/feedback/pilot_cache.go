@@ -29,7 +29,7 @@ func newRevisionCache() *revisionCache {
 }
 
 func cleanRevision(ctx context.Context, dir string) string {
-	status, err := git(ctx, dir, "status", "--porcelain", "--untracked-files=all")
+	status, err := git(ctx, dir, "status", "--porcelain", "--untracked-files=all", "--ignored=matching")
 	if err != nil || status != "" {
 		return ""
 	}
@@ -113,7 +113,11 @@ func (e *cachedRevision) reuse(prefix string, analysis bool) (CommandResult, err
 			return CommandResult{}, err
 		}
 	}
-	result.Stdout, result.Stderr, result.ReusedFrom = files[0].to, files[1].to, e.prefix
+	result.ReusedFrom = &ReusedExecution{
+		Prefix: e.prefix, Args: result.Args, Directory: result.Directory, Seconds: result.Seconds,
+	}
+	result.Args, result.Directory, result.Seconds = nil, "", 0
+	result.Stdout, result.Stderr = files[0].to, files[1].to
 	return result, nil
 }
 

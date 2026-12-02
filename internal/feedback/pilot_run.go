@@ -455,12 +455,20 @@ func (o PilotOptions) runChecks(ctx context.Context, dir, prefix string, scope T
 	var results []CommandResult
 	for i, check := range o.checkCommands(scope) {
 		log := prefix + "-check-" + strconv.Itoa(i+1)
-		key := revisionCacheKey{module: filepath.Clean(o.Module), command: check}
-		results = append(results, o.revisionCache.run(ctx, dir, log, key, commandPassed, func() CommandResult {
-			return runTrialCommand(ctx, filepath.Join(dir, o.Module), []string{"/bin/sh", "-c", check}, "", log, o.CheckTimeout, o.PassEnv...)
-		}))
+		results = append(results, o.runCheck(ctx, dir, log, check))
 	}
 	return results
+}
+
+func (o PilotOptions) runCheck(ctx context.Context, dir, log, check string) CommandResult {
+	run := func() CommandResult {
+		return runTrialCommand(ctx, filepath.Join(dir, o.Module), []string{"/bin/sh", "-c", check}, "", log, o.CheckTimeout, o.PassEnv...)
+	}
+	if !slices.Contains(o.ReuseChecks, check) {
+		return run()
+	}
+	key := revisionCacheKey{module: filepath.Clean(o.Module), command: check}
+	return o.revisionCache.run(ctx, dir, log, key, commandPassed, run)
 }
 
 func analyzeRevision(ctx context.Context, options PilotOptions, dir, prefix string) CommandResult {

@@ -2,11 +2,15 @@ package feedback
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/KellyBennett/Columbo/internal/feedbackdb"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,15 +21,14 @@ func TestPilotCheckReusePreservesEvidence(t *testing.T) {
 	ctx := context.Background()
 	require.NoError(t, checkoutRevision(ctx, checkout, head, second))
 	opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second,
-		Checks: stringList{"printf stdout; printf stderr >&2"}}
+		Checks: stringList{"printf stdout; printf stderr >&2"}, ReuseChecks: stringList{"printf stdout; printf stderr >&2"}}
 	firstDir := filepath.Join(root, "first")
 	require.NoError(t, checkoutRevision(ctx, checkout, head, firstDir))
 	firstPrefix, secondPrefix := filepath.Join(root, "one", "log"), filepath.Join(root, "two", "log")
 	first := opts.runChecks(ctx, firstDir, firstPrefix, TestScope{})[0]
 	secondResult := opts.runChecks(ctx, second, secondPrefix, TestScope{})[0]
 	require.True(t, commandPassed(first))
-	require.Equal(t, firstPrefix+"-check-1", secondResult.ReusedFrom)
-	require.Equal(t, first.Seconds, secondResult.Seconds)
+	requireReusedExecution(t, first, secondResult, firstPrefix+"-check-1")
 	require.Equal(t, first.Exit, secondResult.Exit)
 	require.Equal(t, secondPrefix+"-check-1.stdout", secondResult.Stdout)
 	require.Equal(t, secondPrefix+"-check-1.stderr", secondResult.Stderr)
@@ -48,7 +51,7 @@ func TestPilotCheckFailuresAreNotReused(t *testing.T) {
 	t.Run("failed", func(t *testing.T) {
 		trace := filepath.Join(root, "failed.trace")
 		cmd := "if [ -f " + shellQuote(trace) + " ]; then exit 0; fi; touch " + shellQuote(trace) + "; exit 7"
-		opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second, Checks: stringList{cmd}}
+		opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second, Checks: stringList{cmd}, ReuseChecks: stringList{cmd}}
 		first := opts.runChecks(ctx, dir, filepath.Join(root, "fails"), TestScope{})[0]
 		second := opts.runChecks(ctx, dir, filepath.Join(root, "passes"), TestScope{})[0]
 		require.Equal(t, 7, first.Exit)
@@ -58,7 +61,7 @@ func TestPilotCheckFailuresAreNotReused(t *testing.T) {
 	t.Run("timed out", func(t *testing.T) {
 		trace := filepath.Join(root, "timeout.trace")
 		cmd := "if [ -f " + shellQuote(trace) + " ]; then exit 0; fi; touch " + shellQuote(trace) + "; sleep 20"
-		opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: 200 * time.Millisecond, Checks: stringList{cmd}}
+		opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: 200 * time.Millisecond, Checks: stringList{cmd}, ReuseChecks: stringList{cmd}}
 		first := opts.runChecks(ctx, dir, filepath.Join(root, "timeout"), TestScope{})[0]
 		second := opts.runChecks(ctx, dir, filepath.Join(root, "reran"), TestScope{})[0]
 		require.True(t, first.TimedOut)
@@ -75,7 +78,7 @@ func TestPilotCheckDirtyCheckoutsNeverReuse(t *testing.T) {
 			root := t.TempDir()
 			dir := filepath.Join(root, "checkout")
 			require.NoError(t, checkoutRevision(ctx, checkout, head, dir))
-			opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second, Checks: stringList{"cat f.go untracked.go 2>/dev/null || true"}}
+			opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second, Checks: stringList{"cat f.go untracked.go 2>/dev/null || true"}, ReuseChecks: stringList{"cat f.go untracked.go 2>/dev/null || true"}}
 			first := opts.runChecks(ctx, dir, filepath.Join(root, "clean"), TestScope{})[0]
 			require.True(t, commandPassed(first))
 			require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte("edited"), 0o600))
@@ -88,63 +91,160 @@ func TestPilotCheckDirtyCheckoutsNeverReuse(t *testing.T) {
 	}
 }
 
-func TestPilotChecksWithSameRevisionWaitForInFlightResult(t *testing.T) {
+func TestPilotDoesNotSkipIgnoredFilePreparation(t *testing.T) {
 	ctx := context.Background()
-	source, head, _ := newHistory(t)
+	source, _, _ := newHistory(t)
+	require.NoError(t, os.WriteFile(filepath.Join(source, ".gitignore"), []byte("generated.txt\n"), 0o600))
+	head := commitFiles(t, source)
 	root := t.TempDir()
-	dir := filepath.Join(root, "checkout")
-	require.NoError(t, checkoutRevision(ctx, source, head, dir))
-	cache := newRevisionCache()
-	started, release := make(chan struct{}), make(chan struct{})
-	key := revisionCacheKey{module: ".", command: "echo done"}
-	firstPrefix, secondPrefix := filepath.Join(root, "first"), filepath.Join(root, "second")
-	run := func(prefix string) CommandResult {
-		return runTrialCommand(ctx, dir, []string{"/bin/sh", "-c", key.command}, "", prefix, time.Second)
+	opts := PilotOptions{
+		revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second,
+		Checks: stringList{"echo prepared > generated.txt", "cat generated.txt"},
 	}
-	firstDone := make(chan CommandResult, 1)
-	go func() {
-		firstDone <- cache.run(ctx, dir, firstPrefix, key, commandPassed, func() CommandResult {
-			close(started)
-			<-release
-			return run(firstPrefix)
-		})
-	}()
-	<-started
-	secondDone := make(chan CommandResult, 1)
-	go func() {
-		secondDone <- cache.run(ctx, dir, secondPrefix, key, commandPassed, func() CommandResult { return run(secondPrefix) })
-	}()
-	select {
-	case <-secondDone:
-		close(release)
-		t.Fatal("second check ran while the first was still in flight")
-	case <-time.After(150 * time.Millisecond):
+	for _, name := range []string{"one", "two"} {
+		dir := filepath.Join(root, name)
+		require.NoError(t, checkoutRevision(ctx, source, head, dir))
+		result := opts.runChecks(ctx, dir, filepath.Join(root, name+"-logs"), TestScope{})
+		require.True(t, checksPassed(result), "%+v", result)
+		require.Nil(t, result[0].ReusedFrom)
+		assertEvidence(t, result[1].Stdout, "prepared\n")
 	}
-	close(release)
-	require.True(t, commandPassed(<-firstDone))
-	second := <-secondDone
-	require.Equal(t, firstPrefix, second.ReusedFrom)
-	assertEvidence(t, second.Stdout, "done\n")
+}
+
+func TestPilotCoalescesOptedInChecksAcrossConcurrentTrials(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	source, before, after := newHistory(t)
+	root := t.TempDir()
+	opts := cachePilotOptions(t, root, source, before, after)
+	barrierPath := shellQuote(filepath.Join(root, "barrier"))
+	tracePath := shellQuote(filepath.Join(root, "trace"))
+	barrier := `case "$PWD" in */before) touch ` + barrierPath + `-"$(basename "$(dirname "$PWD")")"
+while [ "$(ls ` + barrierPath + `-* | wc -l)" -lt 2 ]; do sleep 0.05; done;; esac`
+	check := `case "$PWD" in */before) printf '%s\n' "$PWD" >> ` + tracePath + `; sleep 0.3;; esac
+printf 'validation passed\n'`
+	opts.Checks = stringList{barrier, check}
+	opts.ReuseChecks = stringList{check}
+	var out strings.Builder
+	require.NoError(t, Pilot(ctx, opts, &out), out.String())
+	trace, err := os.ReadFile(filepath.Join(root, "trace"))
+	require.NoError(t, err)
+	require.Len(t, strings.Fields(string(trace)), 1)
+	results := readCachePilotResults(t, opts.Out)
+	require.Len(t, results, 2)
+	first, second := results[0].BaselineChecks[1], results[1].BaselineChecks[1]
+	if first.ReusedFrom != nil {
+		first, second = second, first
+	}
+	require.True(t, commandPassed(first))
+	require.True(t, commandPassed(second))
+	require.Nil(t, first.ReusedFrom)
+	requireReusedExecution(t, first, second, strings.TrimSuffix(first.Stdout, ".stdout"))
+	require.NotEqual(t, first.Stdout, second.Stdout)
+	assertEvidence(t, first.Stdout, "validation passed\n")
+	assertEvidence(t, second.Stdout, "validation passed\n")
+}
+
+func cachePilotOptions(t *testing.T, root, source, before, after string) PilotOptions {
+	t.Helper()
+	ctx := context.Background()
+	client, err := newGitHubClient("https://api.github.com", "")
+	require.NoError(t, err)
+	c := collector{repository: "o/r", github: client, options: CollectOptions{Checkout: source, EvidencePath: filepath.Join(root, "evidence")}}
+	o := Observation{ID: "observation", ObservedAt: "2026-01-01T00:00:00Z", Record: PullRequestRecord{PullRequest: PullRequest{Number: 1}}, Revisions: []Revision{{SHA: before, Roles: []string{"original-review-anchor"}}, {SHA: after, Roles: []string{"pr-head"}}}}
+	flagged := "f.go"
+	for id := int64(1); id <= 2; id++ {
+		o.Record.Comments = append(o.Record.Comments, Comment{Path: &flagged, Kind: ReviewComment, ID: id, CommitID: &before, Body: "Investigate ownership", Marker: &Marker{CaseID: fmt.Sprintf("C-%d", id), Role: "finding", Rule: "feature-envy"}})
+	}
+	o.GitDir, err = c.retainHistory(ctx, &o)
+	require.NoError(t, err)
+	storePath := filepath.Join(root, "feedback.sqlite")
+	store := openStore(t, storePath)
+	require.NoError(t, store.Update(ctx, func(q feedbackdb.Querier) error {
+		if err := q.UpsertRepository(ctx, feedbackdb.UpsertRepositoryParams{Name: "o/r", Seen: o.ObservedAt}); err != nil {
+			return err
+		}
+		return q.InsertObservation(ctx, feedbackdb.InsertObservationParams{ID: o.ID, Repository: "o/r", Number: 1, ObservedAt: o.ObservedAt, Payload: o.payload()})
+	}))
+	agent := executable(t, filepath.Join(root, "agent"), `
+cat >/dev/null
+case "$1" in
+assess) echo '{"relationship":"shared policy","opportunity":"one owner","future_change":"add an operation","change_basis":"hypothetical","costs":"extra call","evidence":["f.go:2"]}';;
+review) echo '{"finding":{"outcome":"tradeoff","reason":"policy","evidence":["f.go:2"]},"direction":{"outcome":"tradeoff","reason":"abstraction","evidence":["f.go:3"]},"candidate":{"outcome":"not-applicable","reason":"actual only","evidence":["f.go:2"]},"actual":{"outcome":"no-demonstrated-benefit","reason":"same operation","evidence":["f.go:2"]},"limitations":["synthetic test"],"reported_model":"test"}';;
+esac
+`)
+	return PilotOptions{Repository: "o/r", Store: storePath, Out: filepath.Join(root, "pilot"), Agent: agent, AgentArgs: stringList{"{phase}"}, Columbo: cacheTestAnalyzer(t, root), Limit: 2, Turns: 3, Attempts: 1, Timeout: 10 * time.Second, CheckTimeout: 20 * time.Second, AllowReconstructed: true, Module: ".", Parallel: 2}
+}
+
+func readCachePilotResults(t *testing.T, out string) []TrialResult {
+	t.Helper()
+	var plan PilotPlan
+	data, err := os.ReadFile(filepath.Join(out, "plan.json"))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(data, &plan))
+	var results []TrialResult
+	for _, finding := range plan.Cases {
+		var result TrialResult
+		data, err := os.ReadFile(filepath.Join(out, "trials", finding.ID, "result.json"))
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(data, &result))
+		require.True(t, result.Complete)
+		require.Len(t, result.BaselineChecks, 2)
+		results = append(results, result)
+	}
+	return results
+}
+
+func cacheTestAnalyzer(t *testing.T, root string) string {
+	t.Helper()
+	self, err := os.Executable()
+	require.NoError(t, err)
+	return executable(t, filepath.Join(root, "analyzer"), "exec "+shellQuote(self)+" -test.run=TestPilotAnalyzerHelper -- \"$@\"\n")
+}
+
+func requireReusedExecution(t *testing.T, source, receiver CommandResult, prefix string) {
+	t.Helper()
+	require.Equal(t, &ReusedExecution{Prefix: prefix, Args: source.Args, Directory: source.Directory, Seconds: source.Seconds}, receiver.ReusedFrom)
+	require.Empty(t, receiver.Directory)
+	require.Empty(t, receiver.Args)
+	require.Zero(t, receiver.Seconds)
 }
 
 func TestPilotAnalysisReusesFindingsAndCopiesOutputs(t *testing.T) {
 	ctx := context.Background()
-	source, head, _ := newHistory(t)
+	source, _, _ := newHistory(t)
+	complexSource := "package p\nfunc Branch(a int) int {\n" + strings.Repeat("if a > 0 { a++ }\n", 40) + "return a\n}\n"
+	require.NoError(t, os.WriteFile(filepath.Join(source, "complex.go"), []byte(complexSource), 0o600))
+	head := commitFiles(t, source)
 	root := t.TempDir()
-	dir := filepath.Join(root, "checkout")
+	dir, secondDir := filepath.Join(root, "first-checkout"), filepath.Join(root, "second-checkout")
 	require.NoError(t, checkoutRevision(ctx, source, head, dir))
-	self, err := os.Executable()
-	require.NoError(t, err)
-	analyzer := executable(t, filepath.Join(root, "analyzer"), shellQuote(self)+" -test.run=TestPilotAnalyzerHelper -- \"$@\"\nc=$?; [ \"$c\" = 0 ] && exit 1; exit \"$c\"\n")
+	require.NoError(t, checkoutRevision(ctx, source, head, secondDir))
+	analyzer := cacheTestAnalyzer(t, root)
 	opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", Columbo: analyzer, CheckTimeout: 30 * time.Second}
 	firstPrefix, secondPrefix := filepath.Join(root, "baseline-columbo"), filepath.Join(root, "two")
 	first := analyzeRevision(ctx, opts, dir, firstPrefix)
 	require.True(t, analyzerRan(first), first.Error)
 	require.Equal(t, 1, first.Exit)
-	second := analyzeRevision(ctx, opts, dir, secondPrefix)
-	require.Equal(t, firstPrefix, second.ReusedFrom)
+	cases, err := readValidAnalyzedCases(first, firstPrefix)
+	require.NoError(t, err)
+	require.NotEmpty(t, cases)
+	require.Condition(t, func() bool {
+		for _, finding := range cases {
+			for _, declaration := range finding.Declarations {
+				if declaration.Path == "complex.go" && strings.Contains(declaration.Symbol, "Branch") {
+					return true
+				}
+			}
+		}
+		return false
+	}, "the real analyzer must find Branch in complex.go")
+	second := analyzeRevision(ctx, opts, secondDir, secondPrefix)
+	requireReusedExecution(t, first, second, firstPrefix)
+	require.Equal(t, dir, second.ReusedFrom.Directory)
+	require.Equal(t, secondPrefix+".stdout", second.Stdout)
+	require.Equal(t, secondPrefix+".stderr", second.Stderr)
 	require.Equal(t, first.Exit, second.Exit)
-	require.Equal(t, first.Seconds, second.Seconds)
 	require.True(t, analyzerRan(second))
 	for _, suffix := range []string{".stdout", ".stderr", ".sqlite", ".cases.json"} {
 		expected, err := os.ReadFile(firstPrefix + suffix)
@@ -152,6 +252,7 @@ func TestPilotAnalysisReusesFindingsAndCopiesOutputs(t *testing.T) {
 		assertEvidence(t, secondPrefix+suffix, string(expected))
 	}
 	opts.Checks = stringList{"true"}
+	opts.ReuseChecks = stringList{"true"}
 	require.True(t, commandPassed(opts.runChecks(ctx, dir, filepath.Join(root, "baseline"), TestScope{})[0]))
 	trial := pilotTrial{options: opts, candidate: dir, root: root, finding: PilotCase{Before: head}, result: TrialResult{BaselineColumbo: first}}
 	var attempt RefactoringAttempt
