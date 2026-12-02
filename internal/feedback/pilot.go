@@ -267,8 +267,9 @@ func eligibleFindings(options PilotOptions, observations []Observation) (candida
 				continue
 			}
 			seen[key] = true
-			finding := newPilotCase(key, comment, observation, latest[pr])
-			if reason := finding.exclusion(options); reason != "" {
+			revision := findingRevision(comment, observation)
+			finding := newPilotCase(key, comment, observation, latest[pr], revision)
+			if reason := finding.exclusion(options, revision.kind); reason != "" {
 				excluded = append(excluded, key+": "+reason)
 			} else {
 				candidates = append(candidates, finding)
@@ -282,9 +283,9 @@ func (options PilotOptions) selects(pr int64, comment Comment) bool {
 	return (options.PR == 0 || options.PR == pr) && comment.Marker != nil && comment.Marker.Role == "finding" && (len(options.Cases) == 0 || contains(options.Cases, comment.Marker.CaseID))
 }
 
-func newPilotCase(key string, comment Comment, initial, latest Observation) PilotCase {
+func newPilotCase(key string, comment Comment, initial, latest Observation, revision pilotRevision) PilotCase {
 	finding := PilotCase{ID: shortHash(key), CaseID: comment.Marker.CaseID, Rule: comment.Marker.Rule, PR: initial.Record.PullRequest.Number, Finding: comment, Initial: initial, Latest: latest}
-	finding.Before, finding.RevisionEvidence = findingRevision(comment, initial)
+	finding.Before, finding.RevisionEvidence = revision.sha, revision.kind.evidence()
 	finding.Reaction = reactionGroup(latest.Record, comment.Kind, comment.ID)
 	for _, revision := range latest.Revisions {
 		if contains(revision.Roles, "pr-head") && revision.Present {
@@ -294,11 +295,11 @@ func newPilotCase(key string, comment Comment, initial, latest Observation) Pilo
 	return finding
 }
 
-func (c PilotCase) exclusion(options PilotOptions) string {
+func (c PilotCase) exclusion(options PilotOptions, kind revisionEvidenceKind) string {
 	switch {
 	case c.Before == "":
 		return "no review-anchor revision"
-	case c.RevisionEvidence != "recorded analyzed revision" && !options.AllowReconstructed:
+	case kind != revisionRecorded && !options.AllowReconstructed:
 		return "requires --allow-reconstructed"
 	case c.Initial.GitDir == "":
 		return "history not retained; collect with --checkout"
@@ -397,7 +398,34 @@ func revisionPresent(observation Observation, sha string) bool {
 	return false
 }
 
-func findingRevision(comment Comment, observation Observation) (string, string) {
+type revisionEvidenceKind uint8
+
+const (
+	revisionUnknown revisionEvidenceKind = iota
+	revisionRecorded
+	revisionReviewAnchor
+	revisionCommentTime
+)
+
+func (kind revisionEvidenceKind) evidence() string {
+	switch kind {
+	case revisionRecorded:
+		return "recorded analyzed revision"
+	case revisionReviewAnchor:
+		return "reconstructed from review anchor; analyzed revision unverified"
+	case revisionCommentTime:
+		return "reconstructed from pull request head at comment time; analyzed revision unverified"
+	default:
+		return ""
+	}
+}
+
+type pilotRevision struct {
+	sha  string
+	kind revisionEvidenceKind
+}
+
+func findingRevision(comment Comment, observation Observation) pilotRevision {
 	anchor := ""
 	if comment.CommitID != nil {
 		anchor = *comment.CommitID
@@ -405,22 +433,57 @@ func findingRevision(comment Comment, observation Observation) (string, string) 
 	if comment.OriginalCommitID != nil {
 		anchor = *comment.OriginalCommitID
 	}
-	var exact []string
+	if anchor == "" {
+		sha := findingAtCommentTime(comment, observation.Record)
+		if sha == "" {
+			return pilotRevision{kind: revisionUnknown}
+		}
+		return pilotRevision{sha, revisionCommentTime}
+	}
+	if sha := recordedFindingRevision(comment, observation, anchor); sha != "" {
+		return pilotRevision{sha, revisionRecorded}
+	}
+	return pilotRevision{anchor, revisionReviewAnchor}
+}
+
+type findingProvenance struct {
+	HeadCommit     string   `json:"head_commit"`
+	AnalyzedCommit string   `json:"analyzed_commit"`
+	Clean          bool     `json:"clean"`
+	Cases          []string `json:"cases"`
+}
+
+func (p findingProvenance) matches(anchor, caseID string) bool {
+	return p.Clean && p.HeadCommit == anchor && contains(p.Cases, caseID) && commitPattern.MatchString(p.AnalyzedCommit)
+}
+
+func recordedFindingRevision(comment Comment, observation Observation, anchor string) string {
+	if comment.Marker == nil {
+		return ""
+	}
+	var exact string
 	for _, artifact := range observation.Artifacts {
-		var provenance struct {
-			HeadCommit     string   `json:"head_commit"`
-			AnalyzedCommit string   `json:"analyzed_commit"`
-			Clean          bool     `json:"clean"`
-			Cases          []string `json:"cases"`
+		var provenance findingProvenance
+		if json.Unmarshal(artifact.Provenance, &provenance) != nil || !provenance.matches(anchor, comment.Marker.CaseID) {
+			continue
 		}
-		if json.Unmarshal(artifact.Provenance, &provenance) == nil && provenance.Clean && provenance.HeadCommit == anchor && comment.Marker != nil && contains(provenance.Cases, comment.Marker.CaseID) && commitPattern.MatchString(provenance.AnalyzedCommit) && !contains(exact, provenance.AnalyzedCommit) {
-			exact = append(exact, provenance.AnalyzedCommit)
+		if exact != "" && exact != provenance.AnalyzedCommit {
+			return ""
 		}
+		exact = provenance.AnalyzedCommit
 	}
-	if len(exact) == 1 {
-		return exact[0], "recorded analyzed revision"
+	return exact
+}
+
+func findingAtCommentTime(comment Comment, record PullRequestRecord) string {
+	var latest Commit
+	for _, commit := range record.Commits {
+		if commit.SHA == "" || commit.CommittedAt.After(comment.CreatedAt) || !commit.CommittedAt.After(latest.CommittedAt) {
+			continue
+		}
+		latest = commit
 	}
-	return anchor, "reconstructed from review anchor; analyzed revision unverified"
+	return latest.SHA
 }
 
 func reactionGroup(record PullRequestRecord, kind CommentKind, id int64) string {

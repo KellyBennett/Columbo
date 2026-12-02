@@ -26,7 +26,7 @@ func (o *PilotOptions) bindFlags(flags *flag.FlagSet) {
 	flags.StringVar(&o.Seed, "seed", "pilot-1", "repeatable sample selection seed")
 	flags.Int64Var(&o.PR, "pr", 0, "restrict to one pull request")
 	flags.Var(&o.Cases, "case", "restrict to a case ID; repeat for more")
-	flags.BoolVar(&o.AllowReconstructed, "allow-reconstructed", false, "allow review-anchor revisions when the exact analyzed revision is unavailable")
+	flags.BoolVar(&o.AllowReconstructed, "allow-reconstructed", false, "allow reconstructed starting revisions when the exact analyzed revision is unavailable")
 	flags.StringVar(&o.Module, "module", ".", "Go module subdirectory relative to the repository")
 	flags.Var(&o.PassEnv, "pass-env", "additional environment variable name to pass to agents and checks; repeat for more")
 	flags.IntVar(&o.Parallel, "parallel", 1, "number of trials to run at once")

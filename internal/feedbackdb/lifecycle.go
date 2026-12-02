@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -12,12 +13,18 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 2
+const SchemaVersion = 3
 
 const SQLiteApplicationID = 'C'<<24 | 'L'<<16 | 'M'<<8 | 'F'
 
 //go:embed schema.sql
 var sqliteSchema string
+
+//go:embed migration-v2.sql
+var migrationV2 string
+
+//go:embed migration-v3.sql
+var migrationV3 string
 
 type Store struct {
 	db      *sql.DB
@@ -62,10 +69,21 @@ func prepare(db *sql.DB, path string) error {
 		return create(db)
 	case applicationID != SQLiteApplicationID:
 		return fmt.Errorf("%s is not a Columbo feedback store", path)
-	case userVersion == 1:
-		return migrateV1(db)
-	case userVersion != SchemaVersion:
+	case userVersion < 1 || userVersion > SchemaVersion:
 		return fmt.Errorf("%s has feedback store schema version %d; this build reads version %d", path, userVersion, SchemaVersion)
+	}
+	return upgrade(db, userVersion)
+}
+
+func upgrade(db *sql.DB, version int) error {
+	if version == 1 {
+		if err := migrateV1(db); err != nil {
+			return err
+		}
+		version = 2
+	}
+	if version == 2 {
+		return migrateV2(db)
 	}
 	return nil
 }
@@ -76,21 +94,55 @@ func migrateV1(db *sql.DB) error {
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`CREATE TABLE observations (
- id TEXT PRIMARY KEY,
- repository TEXT NOT NULL REFERENCES repositories(name),
- number INTEGER NOT NULL CHECK (number > 0),
- observed_at TEXT NOT NULL,
- payload TEXT NOT NULL CHECK (json_valid(payload))
-) STRICT;
-CREATE INDEX observations_pull ON observations(repository, number, observed_at);
-PRAGMA user_version=2;`)
-	if err != nil {
+	if _, err := tx.Exec(migrationV2); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
+func migrateV2(db *sql.DB) error {
+	ctx := context.Background()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return rebuildComments(ctx, conn)
+}
+
+func rebuildComments(ctx context.Context, conn *sql.Conn) (err error) {
+	if _, err = conn.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
+		return err
+	}
+	defer func() {
+		_, restoreErr := conn.ExecContext(ctx, "PRAGMA foreign_keys=ON")
+		err = errors.Join(err, restoreErr)
+	}()
+
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, migrationV3); err != nil {
+		return err
+	}
+	if err = checkForeignKeys(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func checkForeignKeys(ctx context.Context, tx *sql.Tx) error {
+	var violations bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_check)").Scan(&violations); err != nil {
+		return err
+	}
+	if violations {
+		return errors.New("feedback store migration found foreign key violations")
+	}
+	return nil
+}
 func create(db *sql.DB) error {
 	tx, err := db.Begin()
 	if err != nil {
