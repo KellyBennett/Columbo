@@ -89,7 +89,7 @@ type Suppression struct {
 }
 
 var (
-	markerPattern      = regexp.MustCompile(`\A<!-- columbo-feedback case=(\S+) role=(\S+) state=(open|cleared) -->`)
+	markerPattern      = regexp.MustCompile(`\A<!-- columbo-feedback case=(\S+) role=(\S+) state=(open|clearing|cleared) -->`)
 	ruleHeaderPattern  = regexp.MustCompile(`^\*\*Columbo: ([^\s*]+)\*\*`)
 	suppressionPattern = regexp.MustCompile(`^\s*//[\t ]*columbo:ignore[\t ]+(\S+)[\t ]+--[\t ]+(.+)$`)
 	hunkPattern        = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@`)

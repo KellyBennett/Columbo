@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const findingBody = `<!-- columbo-feedback case=C-1 role=finding state=cleared -->\n**Columbo: long-parameter-list** in ` + "`o/r.F`" + ` (new)`
+const findingBody = `<!-- columbo-feedback case=C-1 role=finding state=clearing -->\n**Columbo: long-parameter-list** in ` + "`o/r.F`" + ` (new)`
 
 type fakeGitHub struct {
 	t         *testing.T
@@ -126,6 +126,10 @@ func TestCollectStoresAPullRequestAndConvergesOnRerun(t *testing.T) {
 
 	out := collectAt(t, server, store, "2026-02-01T00:00:00Z")
 	require.Equal(t, "o/r: 1 pull request, 3 comments, 2 reactions, 1 miss\n", out)
+	runSQLiteProbe(t, `
+with sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True) as db:
+    assert db.execute("SELECT state FROM comments WHERE kind='review' AND id=11").fetchone() == ('clearing',)
+`, store)
 	first := storedRows(t, store)
 	require.Equal(t, map[string]int{"repository": 1, "pull_request": 1, "comment": 3, "reaction": 2, "commit": 2, "commit_file": 2, "suppression": 1}, tableCounts(first))
 

@@ -25,8 +25,8 @@ func TestPilotCheckReusePreservesEvidence(t *testing.T) {
 	firstDir := filepath.Join(root, "first")
 	require.NoError(t, checkoutRevision(ctx, checkout, head, firstDir))
 	firstPrefix, secondPrefix := filepath.Join(root, "one", "log"), filepath.Join(root, "two", "log")
-	first := opts.runChecks(ctx, firstDir, firstPrefix, TestScope{})[0]
-	secondResult := opts.runChecks(ctx, second, secondPrefix, TestScope{})[0]
+	first := (&checkBatch{}).run(ctx, opts, firstDir, firstPrefix, TestScope{})[0]
+	secondResult := (&checkBatch{}).run(ctx, opts, second, secondPrefix, TestScope{})[0]
 	require.True(t, commandPassed(first))
 	requireReusedExecution(t, first, secondResult, firstPrefix+"-check-1")
 	require.Equal(t, first.Exit, secondResult.Exit)
@@ -36,10 +36,33 @@ func TestPilotCheckReusePreservesEvidence(t *testing.T) {
 	assertEvidence(t, secondResult.Stderr, "stderr")
 
 	opts.Checks = stringList{"echo different"}
-	changed := opts.runChecks(ctx, second, filepath.Join(root, "different"), TestScope{})[0]
+	changed := (&checkBatch{}).run(ctx, opts, second, filepath.Join(root, "different"), TestScope{})[0]
 	require.True(t, commandPassed(changed))
 	require.Empty(t, changed.ReusedFrom)
 	assertEvidence(t, changed.Stdout, "different\n")
+}
+
+func TestCachedValidationDoesNotWaitForOccupiedSlot(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	source, head, _ := newHistory(t)
+	root := t.TempDir()
+	before, after := filepath.Join(root, "first"), filepath.Join(root, "second")
+	require.NoError(t, checkoutRevision(ctx, source, head, before))
+	require.NoError(t, checkoutRevision(ctx, source, head, after))
+	check := "echo verified"
+	opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second,
+		Checks: stringList{check}, ReuseChecks: stringList{check}}
+	queued := false
+	checks := newPilotChecks(1, func() { queued = true })
+	_, first := checks.validateRevision(ctx, opts, before, filepath.Join(root, "first-evidence"), nil)
+	require.True(t, checksPassed(first))
+	require.NoError(t, checks.acquire(ctx))
+	defer func() { <-checks.slots }()
+	_, second := checks.validateRevision(ctx, opts, after, filepath.Join(root, "second-evidence"), nil)
+	require.False(t, queued)
+	require.True(t, checksPassed(second), "%+v", second)
+	requireReusedExecution(t, first[0], second[0], filepath.Join(root, "first-evidence-check-1"))
 }
 
 func TestPilotCheckFailuresAreNotReused(t *testing.T) {
@@ -52,8 +75,8 @@ func TestPilotCheckFailuresAreNotReused(t *testing.T) {
 		trace := filepath.Join(root, "failed.trace")
 		cmd := "if [ -f " + shellQuote(trace) + " ]; then exit 0; fi; touch " + shellQuote(trace) + "; exit 7"
 		opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second, Checks: stringList{cmd}, ReuseChecks: stringList{cmd}}
-		first := opts.runChecks(ctx, dir, filepath.Join(root, "fails"), TestScope{})[0]
-		second := opts.runChecks(ctx, dir, filepath.Join(root, "passes"), TestScope{})[0]
+		first := (&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, "fails"), TestScope{})[0]
+		second := (&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, "passes"), TestScope{})[0]
 		require.Equal(t, 7, first.Exit)
 		require.True(t, commandPassed(second))
 		require.Empty(t, second.ReusedFrom)
@@ -62,8 +85,8 @@ func TestPilotCheckFailuresAreNotReused(t *testing.T) {
 		trace := filepath.Join(root, "timeout.trace")
 		cmd := "if [ -f " + shellQuote(trace) + " ]; then exit 0; fi; touch " + shellQuote(trace) + "; sleep 20"
 		opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: 200 * time.Millisecond, Checks: stringList{cmd}, ReuseChecks: stringList{cmd}}
-		first := opts.runChecks(ctx, dir, filepath.Join(root, "timeout"), TestScope{})[0]
-		second := opts.runChecks(ctx, dir, filepath.Join(root, "reran"), TestScope{})[0]
+		first := (&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, "timeout"), TestScope{})[0]
+		second := (&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, "reran"), TestScope{})[0]
 		require.True(t, first.TimedOut)
 		require.True(t, commandPassed(second))
 		require.Empty(t, second.ReusedFrom)
@@ -79,10 +102,10 @@ func TestPilotCheckDirtyCheckoutsNeverReuse(t *testing.T) {
 			dir := filepath.Join(root, "checkout")
 			require.NoError(t, checkoutRevision(ctx, checkout, head, dir))
 			opts := PilotOptions{revisionCache: newRevisionCache(), Module: ".", CheckTimeout: time.Second, Checks: stringList{"cat f.go untracked.go 2>/dev/null || true"}, ReuseChecks: stringList{"cat f.go untracked.go 2>/dev/null || true"}}
-			first := opts.runChecks(ctx, dir, filepath.Join(root, "clean"), TestScope{})[0]
+			first := (&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, "clean"), TestScope{})[0]
 			require.True(t, commandPassed(first))
 			require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte("edited"), 0o600))
-			dirty := opts.runChecks(ctx, dir, filepath.Join(root, "dirty"), TestScope{})[0]
+			dirty := (&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, "dirty"), TestScope{})[0]
 			require.Empty(t, dirty.ReusedFrom)
 			body, err := os.ReadFile(dirty.Stdout)
 			require.NoError(t, err)
@@ -104,7 +127,7 @@ func TestPilotDoesNotSkipIgnoredFilePreparation(t *testing.T) {
 	for _, name := range []string{"one", "two"} {
 		dir := filepath.Join(root, name)
 		require.NoError(t, checkoutRevision(ctx, source, head, dir))
-		result := opts.runChecks(ctx, dir, filepath.Join(root, name+"-logs"), TestScope{})
+		result := (&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, name+"-logs"), TestScope{})
 		require.True(t, checksPassed(result), "%+v", result)
 		require.Nil(t, result[0].ReusedFrom)
 		assertEvidence(t, result[1].Stdout, "prepared\n")
@@ -253,7 +276,7 @@ func TestPilotAnalysisReusesFindingsAndCopiesOutputs(t *testing.T) {
 	}
 	opts.Checks = stringList{"true"}
 	opts.ReuseChecks = stringList{"true"}
-	require.True(t, commandPassed(opts.runChecks(ctx, dir, filepath.Join(root, "baseline"), TestScope{})[0]))
+	require.True(t, commandPassed((&checkBatch{}).run(ctx, opts, dir, filepath.Join(root, "baseline"), TestScope{})[0]))
 	trial := pilotTrial{options: opts, candidate: dir, root: root, finding: PilotCase{Before: head}, result: TrialResult{BaselineColumbo: first}}
 	var attempt RefactoringAttempt
 	require.NoError(t, trial.evaluateCandidate(ctx, &attempt, filepath.Join(root, "candidate")))

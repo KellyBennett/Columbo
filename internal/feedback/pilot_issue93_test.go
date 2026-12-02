@@ -25,7 +25,7 @@ func TestPilotUnchangedActualChangesNeedsNoAgent(t *testing.T) {
 	source, before, _ := newHistory(t)
 	options := PilotOptions{Out: t.TempDir(), Module: ".", Agent: "/bin/false"}
 	finding := PilotCase{ID: "unchanged", CaseID: "C-unchanged", Reaction: "thumbs-up", Before: before, After: before, Initial: Observation{GitDir: source}, Latest: Observation{GitDir: source}}
-	require.NoError(t, runPilotCase(context.Background(), options, finding))
+	require.NoError(t, runPilotCase(context.Background(), options, finding, pilotChecks{}))
 	data, err := os.ReadFile(filepath.Join(options.Out, "trials", finding.ID, "result.json"))
 	require.NoError(t, err)
 	var result TrialResult
@@ -151,7 +151,7 @@ func TestPilotUnrelatedActualDiffNeedsNoAgentAndResumes(t *testing.T) {
 	path := "f.go"
 	finding := PilotCase{ID: "unrelated", CaseID: "C-unrelated", Reaction: "unreacted", Before: before, After: after, Finding: Comment{Path: &path}, Initial: Observation{GitDir: source}, Latest: Observation{GitDir: source}}
 	options := PilotOptions{Out: t.TempDir(), Agent: "/bin/false", Module: "."}
-	require.NoError(t, runPilotCase(context.Background(), options, finding))
+	require.NoError(t, runPilotCase(context.Background(), options, finding, pilotChecks{}))
 	resultPath := filepath.Join(options.Out, "trials", finding.ID, "result.json")
 	first, err := os.ReadFile(resultPath)
 	require.NoError(t, err)
@@ -166,7 +166,7 @@ func TestPilotUnrelatedActualDiffNeedsNoAgentAndResumes(t *testing.T) {
 	report, err := os.ReadFile(filepath.Join(options.Out, "report.md"))
 	require.NoError(t, err)
 	require.Contains(t, string(report), "actual-changes | no-response | not verified")
-	require.NoError(t, runPilotCase(context.Background(), options, finding))
+	require.NoError(t, runPilotCase(context.Background(), options, finding, pilotChecks{}))
 	second, err := os.ReadFile(resultPath)
 	require.NoError(t, err)
 	require.Equal(t, string(first), string(second))

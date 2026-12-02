@@ -40,36 +40,86 @@ func cleanRevision(ctx context.Context, dir string) string {
 	return strings.TrimSpace(head)
 }
 
-func (c *revisionCache) run(ctx context.Context, dir, prefix string, key revisionCacheKey, reusable func(CommandResult) bool, run func() CommandResult) CommandResult {
-	if c == nil {
-		return run()
+type revisionWork struct {
+	key     revisionCacheKey
+	reserve func() error
+	keep    func(CommandResult) bool
+	execute func() CommandResult
+}
+
+func (w revisionWork) reserveSlot() error {
+	if w.reserve == nil {
+		return nil
 	}
-	key.head = cleanRevision(ctx, dir)
-	if key.head == "" {
-		return run()
+	return w.reserve()
+}
+
+func (w revisionWork) run() CommandResult {
+	if err := w.reserveSlot(); err != nil {
+		return failedCommand(err)
+	}
+	return w.execute()
+}
+
+func (c *revisionCache) run(ctx context.Context, dir, prefix string, work revisionWork) CommandResult {
+	if c == nil {
+		return work.run()
+	}
+	work.key.head = cleanRevision(ctx, dir)
+	if work.key.head == "" {
+		return work.run()
 	}
 	for {
-		entry, produce := c.claim(key)
-		if produce {
-			result := run()
-			// A command that changed the checkout cannot be skipped in later trials.
-			keep := reusable(result) && cleanRevision(ctx, dir) == key.head
-			c.finish(key, entry, prefix, result, keep)
+		entry := c.find(work.key)
+		if entry == nil {
+			var result *CommandResult
+			entry, result = c.produce(ctx, dir, prefix, work)
+			if result != nil {
+				return *result
+			}
+		}
+		result, retry := entry.resultFor(ctx, prefix, work)
+		if !retry {
 			return result
 		}
-		select {
-		case <-ctx.Done():
-			return CommandResult{Exit: -1, Error: ctx.Err().Error(), TimedOut: ctx.Err() == context.DeadlineExceeded}
-		case <-entry.done:
-		}
-		if entry.prefix == "" {
-			continue
-		}
-		if result, err := entry.reuse(prefix, key.analyzer != ""); err == nil {
-			return result
-		}
-		return run()
 	}
+}
+
+func (c *revisionCache) find(key revisionCacheKey) *cachedRevision {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.entries[key]
+}
+
+func (c *revisionCache) produce(ctx context.Context, dir, prefix string, work revisionWork) (*cachedRevision, *CommandResult) {
+	if err := work.reserveSlot(); err != nil {
+		result := failedCommand(err)
+		return nil, &result
+	}
+	// Claim only after acquiring the slot, so a worker holding a slot
+	// never waits for a producer that still needs one.
+	entry, produce := c.claim(work.key)
+	if !produce {
+		return entry, nil
+	}
+	result := work.execute()
+	c.finish(work.key, entry, prefix, result, work.keep(result) && cleanRevision(ctx, dir) == work.key.head)
+	return entry, &result
+}
+
+func (e *cachedRevision) resultFor(ctx context.Context, prefix string, work revisionWork) (CommandResult, bool) {
+	select {
+	case <-ctx.Done():
+		return failedCommand(ctx.Err()), false
+	case <-e.done:
+	}
+	if e.prefix == "" {
+		return CommandResult{}, true
+	}
+	if result, err := e.reuse(prefix, work.key.analyzer != ""); err == nil {
+		return result, false
+	}
+	return work.run(), false
 }
 
 func (c *revisionCache) claim(key revisionCacheKey) (*cachedRevision, bool) {
