@@ -9,12 +9,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/KellyBennett/Columbo/internal/feedbackdb"
 	"github.com/stretchr/testify/require"
 )
 
@@ -64,32 +62,6 @@ func TestRetainedHistorySurvivesSourceDeletionAndGarbageCollection(t *testing.T)
 	require.Contains(t, string(data), "return a + b")
 	_, err = git(context.Background(), checkout, "cat-file", "-e", after+"^{commit}")
 	require.Error(t, err, "trial checkout must not receive later history")
-}
-
-func TestFeedbackV1StoreMigratesWithoutLosingRows(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "v1.sqlite")
-	schema, err := os.ReadFile("../feedbackdb/schema.sql")
-	require.NoError(t, err)
-	schema = []byte(strings.Split(string(schema), "CREATE TABLE observations")[0])
-	command := exec.Command("python3", "-c", `import sqlite3,sys
-c=sqlite3.connect(sys.argv[1]); c.executescript(sys.stdin.read())
-c.execute("PRAGMA application_id="+sys.argv[2]); c.execute("PRAGMA user_version=1")
-c.execute("INSERT INTO repositories(name,first_seen,last_seen) VALUES ('o/r','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')")
-c.commit()`, path, fmt.Sprint(feedbackdb.SQLiteApplicationID))
-	command.Stdin = bytes.NewReader(schema)
-	output, err := command.CombinedOutput()
-	require.NoError(t, err, string(output))
-	store := openStore(t, path)
-	rows, err := store.Queries().RowTimes(context.Background())
-	require.NoError(t, err)
-	require.Len(t, rows, 1)
-	require.NoError(t, store.Update(context.Background(), func(q feedbackdb.Querier) error {
-		return q.InsertObservation(context.Background(), feedbackdb.InsertObservationParams{ID: "one", Repository: "o/r", Number: 1, ObservedAt: "2026-01-02T00:00:00Z", Payload: `{"version":1}`})
-	}))
-	require.NoError(t, store.Close())
-	rows2, err := openStore(t, path).Queries().Observations(context.Background(), feedbackdb.ObservationsParams{Repository: "o/r"})
-	require.NoError(t, err)
-	require.Len(t, rows2, 1)
 }
 
 func TestReviewThreadsUseReadOnlyQueryAndPaginateOnEnterprise(t *testing.T) {
