@@ -3,6 +3,7 @@ package feedback
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const findingBody = `<!-- columbo-feedback case=C-1 role=finding state=cleared -->\n**Columbo: long-parameter-list** in ` + "`o/r.F`" + ` (new)`
+const findingBody = `<!-- columbo-feedback case=C-1 role=finding state=clearing -->\n**Columbo: long-parameter-list** in ` + "`o/r.F`" + ` (new)`
 
 type fakeGitHub struct {
 	t         *testing.T
@@ -126,6 +127,12 @@ func TestCollectStoresAPullRequestAndConvergesOnRerun(t *testing.T) {
 
 	out := collectAt(t, server, store, "2026-02-01T00:00:00Z")
 	require.Equal(t, "o/r: 1 pull request, 3 comments, 2 reactions, 1 miss\n", out)
+	db, err := sql.Open("sqlite", store+"?mode=ro")
+	require.NoError(t, err)
+	defer db.Close()
+	var state string
+	require.NoError(t, db.QueryRow("SELECT state FROM comments WHERE kind = 'review' AND id = 11").Scan(&state))
+	require.Equal(t, "clearing", state)
 	first := storedRows(t, store)
 	require.Equal(t, map[string]int{"repository": 1, "pull_request": 1, "comment": 3, "reaction": 2, "commit": 2, "commit_file": 2, "suppression": 1}, tableCounts(first))
 
@@ -147,25 +154,6 @@ func TestCollectStoresAPullRequestAndConvergesOnRerun(t *testing.T) {
 		}
 	}
 	require.Equal(t, []string{"501"}, reactions)
-}
-
-func TestCollectDiscoversAPullRequestWithOnlyAClearingFinding(t *testing.T) {
-	fake, server := newFakeGitHub(t)
-	store := filepath.Join(t.TempDir(), "feedback.sqlite")
-	fake.set("/repos/o/r/issues/comments", "[]")
-	for _, route := range []string{"/repos/o/r/pulls/comments", "/repos/o/r/pulls/1/comments?page=1"} {
-		fake.set(route, strings.ReplaceAll(fake.responses[route], "state=cleared", "state=clearing"))
-	}
-
-	t.Setenv("GH_TOKEN", "test-token")
-	var stdout, stderr bytes.Buffer
-	exit := Main([]string{"collect", "--repo", "o/r", "--store", store, "--api-url", server.URL}, &stdout, &stderr, DefaultEnvironment())
-	require.Zero(t, exit, stderr.String())
-	require.Equal(t, "o/r: 1 pull request, 3 comments, 2 reactions, 1 miss\n", stdout.String())
-	rules, err := openStore(t, store).Queries().FindingRules(context.Background())
-	require.NoError(t, err)
-	rule := "long-parameter-list"
-	require.Equal(t, []*string{&rule}, rules)
 }
 
 func TestCollectOnlyReadsAndAsksForCommentsSinceTheLastScan(t *testing.T) {

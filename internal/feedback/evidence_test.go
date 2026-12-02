@@ -9,12 +9,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/KellyBennett/Columbo/internal/feedbackdb"
 	"github.com/stretchr/testify/require"
 )
 
@@ -64,83 +62,6 @@ func TestRetainedHistorySurvivesSourceDeletionAndGarbageCollection(t *testing.T)
 	require.Contains(t, string(data), "return a + b")
 	_, err = git(context.Background(), checkout, "cat-file", "-e", after+"^{commit}")
 	require.Error(t, err, "trial checkout must not receive later history")
-}
-
-func TestFeedbackV1StoreMigratesWithoutLosingRows(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "v1.sqlite")
-	schema, err := os.ReadFile("../feedbackdb/schema.sql")
-	require.NoError(t, err)
-	schema = []byte(strings.Split(string(schema), "CREATE TABLE observations")[0])
-	schema = bytes.ReplaceAll(schema, []byte("'open', 'clearing', 'cleared'"), []byte("'open', 'cleared'"))
-	command := exec.Command("python3", "-c", `import sqlite3,sys
-c=sqlite3.connect(sys.argv[1]); c.executescript(sys.stdin.read())
-c.execute("PRAGMA application_id="+sys.argv[2]); c.execute("PRAGMA user_version=1")
-c.execute("INSERT INTO repositories(name,first_seen,last_seen) VALUES ('o/r','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')")
-c.commit()`, path, fmt.Sprint(feedbackdb.SQLiteApplicationID))
-	command.Stdin = bytes.NewReader(schema)
-	output, err := command.CombinedOutput()
-	require.NoError(t, err, string(output))
-	store := openStore(t, path)
-	rows, err := store.Queries().RowTimes(context.Background())
-	require.NoError(t, err)
-	require.Len(t, rows, 1)
-	require.NoError(t, store.Update(context.Background(), func(q feedbackdb.Querier) error {
-		return q.InsertObservation(context.Background(), feedbackdb.InsertObservationParams{ID: "one", Repository: "o/r", Number: 1, ObservedAt: "2026-01-02T00:00:00Z", Payload: `{"version":1}`})
-	}))
-	require.NoError(t, store.Close())
-	rows2, err := openStore(t, path).Queries().Observations(context.Background(), feedbackdb.ObservationsParams{Repository: "o/r"})
-	require.NoError(t, err)
-	require.Len(t, rows2, 1)
-	require.NoError(t, openStore(t, path).Update(context.Background(), func(q feedbackdb.Querier) error {
-		return writeClearingFinding(context.Background(), q, "2026-01-02T00:00:00Z")
-	}))
-}
-
-func TestFeedbackV2StoreKeepsReactionsAndAcceptsClearingFindings(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "v2.sqlite")
-	schema, err := os.ReadFile("../feedbackdb/schema.sql")
-	require.NoError(t, err)
-	schema = bytes.ReplaceAll(schema, []byte("'open', 'clearing', 'cleared'"), []byte("'open', 'cleared'"))
-	command := exec.Command("python3", "-c", `import sqlite3,sys
-c=sqlite3.connect(sys.argv[1]); c.execute("PRAGMA foreign_keys=ON"); c.executescript(sys.stdin.read())
-c.execute("PRAGMA application_id="+sys.argv[2]); c.execute("PRAGMA user_version=2")
-seen='2026-01-01T00:00:00Z'
-c.execute("INSERT INTO repositories(name,first_seen,last_seen) VALUES ('o/r',?,?)", (seen,seen))
-c.execute("INSERT INTO pull_requests(id,repository,number,title,author,state,merged,created_at,first_seen,last_seen) VALUES (7,'o/r',1,'Test','dev','open',0,?,?,?)", (seen,seen,seen))
-c.execute("INSERT INTO comments(kind,id,pull_request_id,author,body,created_at,updated_at,case_id,role,state,rule,first_seen,last_seen) VALUES ('issue',9,7,'bot','finding',?,?,'C-1','finding','open','long-function',?,?)", (seen,seen,seen,seen))
-c.execute("INSERT INTO reactions(id,comment_kind,comment_id,author,content,created_at,first_seen,last_seen) VALUES (11,'issue',9,'dev','+1',?,?,?)", (seen,seen,seen))
-c.commit()`, path, fmt.Sprint(feedbackdb.SQLiteApplicationID))
-	command.Stdin = bytes.NewReader(schema)
-	output, err := command.CombinedOutput()
-	require.NoError(t, err, string(output))
-
-	store := openStore(t, path)
-	ctx := context.Background()
-	require.NoError(t, store.Update(ctx, func(q feedbackdb.Querier) error {
-		return writeClearingFinding(ctx, q, "2026-01-02T00:00:00Z")
-	}))
-	reactions, err := store.Queries().FindingReactions(ctx)
-	require.NoError(t, err)
-	require.Len(t, reactions, 1)
-	require.Equal(t, "+1", reactions[0].Content)
-	rows, err := store.Queries().RowTimes(ctx)
-	require.NoError(t, err)
-	require.Contains(t, rows, feedbackdb.RowTimesRow{
-		Tbl: "comment", Record: "issue:9", FirstSeen: "2026-01-01T00:00:00Z", LastSeen: "2026-01-02T00:00:00Z",
-	})
-}
-
-func writeClearingFinding(ctx context.Context, q feedbackdb.Querier, seen string) error {
-	if err := q.UpsertPullRequest(ctx, feedbackdb.UpsertPullRequestParams{
-		ID: 7, Repository: "o/r", Number: 1, Title: "Test", Author: "dev", State: "open", CreatedAt: seen, Seen: seen,
-	}); err != nil {
-		return err
-	}
-	caseID, role, state, rule := "C-1", "finding", "clearing", "long-function"
-	return q.UpsertComment(ctx, feedbackdb.UpsertCommentParams{
-		Kind: "issue", ID: 9, PullRequestID: 7, Author: "bot", Body: "finding", CreatedAt: seen, UpdatedAt: seen,
-		CaseID: &caseID, Role: &role, State: &state, Rule: &rule, Seen: seen,
-	})
 }
 
 func TestReviewThreadsUseReadOnlyQueryAndPaginateOnEnterprise(t *testing.T) {

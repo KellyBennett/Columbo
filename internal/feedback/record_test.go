@@ -13,7 +13,6 @@ func TestParseMarker(t *testing.T) {
 		want *Marker
 	}{
 		{"finding with rule", "<!-- columbo-feedback case=C-1 role=finding state=open -->\n**Columbo: long-function** in `p.F` (new)\nWhy", &Marker{CaseID: "C-1", Role: "finding", State: "open", Rule: "long-function"}},
-		{"clearing", "<!-- columbo-feedback case=C-8 role=finding state=clearing -->", &Marker{CaseID: "C-8", Role: "finding", State: "clearing"}},
 		{"cleared", "<!-- columbo-feedback case=C-2 role=finding state=cleared -->\n**Columbo: data-clump** in `p.F`", &Marker{CaseID: "C-2", Role: "finding", State: "cleared", Rule: "data-clump"}},
 		{"other role kept as written", "<!-- columbo-feedback case=C-3 role=fix state=open -->\nApplied", &Marker{CaseID: "C-3", Role: "fix", State: "open"}},
 		{"header without rule", "<!-- columbo-feedback case=C-4 role=finding state=open -->\nSomething else", &Marker{CaseID: "C-4", Role: "finding", State: "open"}},

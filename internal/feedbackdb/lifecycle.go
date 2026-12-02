@@ -4,12 +4,10 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
-	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -64,107 +62,10 @@ func prepare(db *sql.DB, path string) error {
 		return create(db)
 	case applicationID != SQLiteApplicationID:
 		return fmt.Errorf("%s is not a Columbo feedback store", path)
-	case userVersion == 1:
-		if err := migrateV1(db); err != nil {
-			return err
-		}
-		return migrateV2(db)
-	case userVersion == 2:
-		return migrateV2(db)
-	case userVersion != SchemaVersion:
+	case userVersion < 1 || userVersion > SchemaVersion:
 		return fmt.Errorf("%s has feedback store schema version %d; this build reads version %d", path, userVersion, SchemaVersion)
 	}
-	return nil
-}
-
-func migrateV1(db *sql.DB) error {
-	tx, err := db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	_, err = tx.Exec(`CREATE TABLE observations (
- id TEXT PRIMARY KEY,
- repository TEXT NOT NULL REFERENCES repositories(name),
- number INTEGER NOT NULL CHECK (number > 0),
- observed_at TEXT NOT NULL,
- payload TEXT NOT NULL CHECK (json_valid(payload))
-) STRICT;
-CREATE INDEX observations_pull ON observations(repository, number, observed_at);
-PRAGMA user_version=2;`)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func migrateV2(db *sql.DB) (err error) {
-	ctx := context.Background()
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	if _, err = conn.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
-		return err
-	}
-	defer func() {
-		_, restoreErr := conn.ExecContext(ctx, "PRAGMA foreign_keys=ON")
-		err = errors.Join(err, restoreErr)
-	}()
-
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err = rebuildComments(tx); err != nil {
-		return err
-	}
-	var violations bool
-	if err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_check)").Scan(&violations); err != nil {
-		return err
-	}
-	if violations {
-		return errors.New("feedback store migration found foreign key violations")
-	}
-	if _, err = tx.Exec("PRAGMA user_version=3"); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func rebuildComments(tx *sql.Tx) error {
-	table, indexes := commentDDL()
-	if table == "" {
-		return errors.New("comments table missing from embedded feedback schema")
-	}
-	const columns = "kind, id, pull_request_id, author, body, path, line, commit_id, in_reply_to, created_at, updated_at, case_id, role, state, rule, first_seen, last_seen"
-	steps := []string{
-		table,
-		"INSERT INTO comments_v3 (" + columns + ") SELECT " + columns + " FROM comments",
-		"DROP TABLE comments",
-		"ALTER TABLE comments_v3 RENAME TO comments",
-	}
-	for _, statement := range append(steps, indexes...) {
-		if _, err := tx.Exec(statement); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func commentDDL() (table string, indexes []string) {
-	for part := range strings.SplitSeq(sqliteSchema, ";") {
-		statement := strings.TrimSpace(part)
-		switch {
-		case strings.HasPrefix(statement, "CREATE TABLE comments ("):
-			table = strings.Replace(statement, "CREATE TABLE comments (", "CREATE TABLE comments_v3 (", 1)
-		case strings.HasPrefix(statement, "CREATE INDEX ") && strings.Contains(statement, " ON comments("):
-			indexes = append(indexes, statement)
-		}
-	}
-	return table, indexes
+	return upgrade(db, userVersion)
 }
 
 func create(db *sql.DB) error {
