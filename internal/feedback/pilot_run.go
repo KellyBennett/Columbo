@@ -90,18 +90,19 @@ type TrialResult struct {
 
 type pilotTrial struct {
 	options                         PilotOptions
+	checks                          pilotChecks
 	finding                         PilotCase
 	result                          TrialResult
 	root, before, candidate, actual string
 	actualPaths                     []string
 }
 
-func runPilotCase(ctx context.Context, options PilotOptions, finding PilotCase) (err error) {
+func runPilotCase(ctx context.Context, options PilotOptions, finding PilotCase, checks pilotChecks) (err error) {
 	resultPath := filepath.Join(options.Out, "trials", finding.ID, "result.json")
 	if complete, err := trialComplete(resultPath); complete || err != nil {
 		return err
 	}
-	t := newPilotTrial(ctx, options, finding)
+	t := newPilotTrial(ctx, options, finding, checks)
 	defer func() { err = t.save(err, resultPath) }()
 	for _, step := range t.steps() {
 		if err := step(ctx); err != nil {
@@ -125,12 +126,12 @@ func trialComplete(resultPath string) (bool, error) {
 	return previous.Complete && previous.Version == pilotVersion, nil
 }
 
-func newPilotTrial(ctx context.Context, options PilotOptions, finding PilotCase) *pilotTrial {
+func newPilotTrial(ctx context.Context, options PilotOptions, finding PilotCase, checks pilotChecks) *pilotTrial {
 	if finding.ActualChange.Status == "" {
 		finding.ActualChange = finding.inspectActualChange(ctx)
 	}
 	root := filepath.Join(options.Out, "trials", finding.ID, "executions", rand.Text())
-	return &pilotTrial{options: options, finding: finding, result: finding.trialResult(root), root: root, before: filepath.Join(root, "before"), candidate: filepath.Join(root, "candidate")}
+	return &pilotTrial{options: options, checks: checks, finding: finding, result: finding.trialResult(root), root: root, before: filepath.Join(root, "before"), candidate: filepath.Join(root, "candidate")}
 }
 
 func (c PilotCase) trialResult(execution string) TrialResult {
@@ -268,7 +269,7 @@ func (t *pilotTrial) evaluateCandidate(ctx context.Context, attempt *Refactoring
 		return err
 	}
 	attempt.Gofmt, attempt.Unformatted = t.options.unformattedFiles(ctx, t.candidate, prefix, own)
-	attempt.TestScope, attempt.Checks = t.options.validateRevision(ctx, t.candidate, prefix, t.result.ChangedPaths)
+	attempt.TestScope, attempt.Checks = t.checks.validateRevision(ctx, t.options, t.candidate, prefix, t.result.ChangedPaths)
 	attempt.Columbo, attempt.Target = t.analyzeWithTarget(ctx, t.candidate, prefix+"-columbo", t.candidateRenames)
 	return nil
 }
@@ -316,7 +317,7 @@ func (t *pilotTrial) collectActual(ctx context.Context) error {
 }
 
 func (t *pilotTrial) validateBaseline(ctx context.Context) error {
-	t.result.BaselineTestScope, t.result.BaselineChecks = t.options.validateRevision(ctx, t.before, filepath.Join(t.root, "baseline"), t.result.ChangedPaths)
+	t.result.BaselineTestScope, t.result.BaselineChecks = t.checks.validateRevision(ctx, t.options, t.before, filepath.Join(t.root, "baseline"), t.result.ChangedPaths)
 	t.result.recordBehaviorChecks()
 	return nil
 }
@@ -345,7 +346,7 @@ func (t *pilotTrial) checkoutActual(ctx context.Context) error {
 func (t *pilotTrial) validateActual(ctx context.Context) {
 	columbo, target := t.analyzeWithTarget(ctx, t.actual, filepath.Join(t.root, "actual-columbo"), t.actualRenames)
 	t.result.ActualColumbo, t.result.ActualTarget = &columbo, target
-	scope, checks := t.options.validateRevision(ctx, t.actual, filepath.Join(t.root, "actual"), t.result.ChangedPaths)
+	scope, checks := t.checks.validateRevision(ctx, t.options, t.actual, filepath.Join(t.root, "actual"), t.result.ChangedPaths)
 	t.result.ActualTestScope, t.result.ActualChecks = &scope, checks
 }
 
@@ -433,22 +434,6 @@ func checkModule(root, module string) error {
 		return fmt.Errorf("module escapes trial checkout")
 	}
 	return nil
-}
-
-func (o PilotOptions) validateRevision(ctx context.Context, dir, prefix string, changed []string) (TestScope, []CommandResult) {
-	scope := affectedScope(ctx, o, dir, changed)
-	if err := checkModule(dir, o.Module); err != nil {
-		return scope, []CommandResult{{Exit: -1, Error: err.Error()}}
-	}
-	return scope, o.runChecks(ctx, dir, prefix, scope)
-}
-
-func (o PilotOptions) runChecks(ctx context.Context, dir, prefix string, scope TestScope) []CommandResult {
-	var results []CommandResult
-	for i, check := range o.checkCommands(scope) {
-		results = append(results, runTrialCommand(ctx, filepath.Join(dir, o.Module), []string{"/bin/sh", "-c", check}, "", prefix+"-check-"+strconv.Itoa(i+1), o.CheckTimeout, o.PassEnv...))
-	}
-	return results
 }
 
 func analyzeRevision(ctx context.Context, options PilotOptions, dir, prefix string) CommandResult {

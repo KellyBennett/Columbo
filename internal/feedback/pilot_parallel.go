@@ -9,6 +9,7 @@ import (
 
 type pilotRunner struct {
 	options  PilotOptions
+	checks   pilotChecks
 	cases    []PilotCase
 	mu       sync.Mutex
 	out      io.Writer
@@ -17,6 +18,9 @@ type pilotRunner struct {
 
 func runPilotCases(ctx context.Context, options PilotOptions, cases []PilotCase, out io.Writer) int {
 	runner := &pilotRunner{options: options, cases: cases, out: out}
+	runner.checks = newPilotChecks(options.CheckParallel, func() {
+		runner.println("Validation waiting for a check slot")
+	})
 	indices := make(chan int)
 	var workers sync.WaitGroup
 	for range max(options.Parallel, 1) {
@@ -41,7 +45,7 @@ func (r *pilotRunner) work(ctx context.Context, indices <-chan int) {
 	for i := range indices {
 		label := r.cases[i].progressLabel(i, len(r.cases))
 		r.println(label + ": started")
-		r.finish(label, runPilotCase(ctx, r.options, r.cases[i]))
+		r.finish(label, runPilotCase(ctx, r.options, r.cases[i], r.checks))
 	}
 }
 
