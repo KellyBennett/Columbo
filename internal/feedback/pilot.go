@@ -30,6 +30,7 @@ func (s *stringList) String() string         { return strings.Join(*s, ",") }
 func (s *stringList) Set(value string) error { *s = append(*s, value); return nil }
 
 type PilotOptions struct {
+	revisionCache      *revisionCache
 	Repository         string        `json:"repository"`
 	Store              string        `json:"store"`
 	Out                string        `json:"out"`
@@ -40,6 +41,7 @@ type PilotOptions struct {
 	Columbo            string        `json:"columbo"`
 	ColumboSHA256      string        `json:"columbo_sha256"`
 	Checks             stringList    `json:"checks"`
+	ReuseChecks        stringList    `json:"reuse_checks,omitempty"`
 	Limit              int           `json:"limit"`
 	Turns              int           `json:"turns"`
 	Attempts           int           `json:"attempts"`

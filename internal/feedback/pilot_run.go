@@ -269,9 +269,17 @@ func (t *pilotTrial) evaluateCandidate(ctx context.Context, attempt *Refactoring
 		return err
 	}
 	attempt.Gofmt, attempt.Unformatted = t.options.unformattedFiles(ctx, t.candidate, prefix, own)
-	attempt.TestScope, attempt.Checks = t.checks.validateRevision(ctx, t.options, t.candidate, prefix, t.result.ChangedPaths)
+	attempt.TestScope, attempt.Checks = t.checks.validateRevision(ctx, t.revisionOptions(t.candidate), t.candidate, prefix, t.result.ChangedPaths)
 	attempt.Columbo, attempt.Target = t.analyzeWithTarget(ctx, t.candidate, prefix+"-columbo", t.candidateRenames)
 	return nil
+}
+
+func (t *pilotTrial) revisionOptions(dir string) PilotOptions {
+	options := t.options
+	if dir == t.candidate {
+		options.revisionCache = nil
+	}
+	return options
 }
 
 func (t *pilotTrial) refactoringCall(prefix string) agentCall {
@@ -440,16 +448,34 @@ func analyzeRevision(ctx context.Context, options PilotOptions, dir, prefix stri
 	if err := checkModule(dir, options.Module); err != nil {
 		return CommandResult{Exit: -1, Error: err.Error()}
 	}
+	content, err := options.readFrozenConfig()
+	if err != nil {
+		return CommandResult{Exit: -1, Error: err.Error()}
+	}
+	key := revisionCacheKey{module: filepath.Clean(options.Module), analyzer: options.Columbo, configHash: options.ConfigSHA256, command: "--staged=false ./..."}
+	return options.revisionCache.run(ctx, dir, prefix, revisionWork{key: key, keep: analyzerRan, execute: func() CommandResult {
+		return runAnalysis(ctx, options, dir, prefix, content)
+	}})
+}
+
+func (options PilotOptions) readFrozenConfig() ([]byte, error) {
+	if options.Config == "" {
+		return nil, nil
+	}
+	content, err := os.ReadFile(options.Config)
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256(content)
+	if hex.EncodeToString(digest[:]) != options.ConfigSHA256 {
+		return nil, fmt.Errorf("frozen analyzer configuration changed")
+	}
+	return content, nil
+}
+
+func runAnalysis(ctx context.Context, options PilotOptions, dir, prefix string, content []byte) CommandResult {
 	args := []string{options.Columbo, "--staged=false", "--output", prefix + ".sqlite"}
 	if options.Config != "" {
-		content, err := os.ReadFile(options.Config)
-		if err != nil {
-			return CommandResult{Exit: -1, Error: err.Error()}
-		}
-		digest := sha256.Sum256(content)
-		if hex.EncodeToString(digest[:]) != options.ConfigSHA256 {
-			return CommandResult{Exit: -1, Error: "frozen analyzer configuration changed"}
-		}
 		config, err := os.CreateTemp(filepath.Join(dir, options.Module), ".columbo-pilot-*.yml")
 		if err != nil {
 			return CommandResult{Exit: -1, Error: err.Error()}

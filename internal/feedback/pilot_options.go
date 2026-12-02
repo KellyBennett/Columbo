@@ -18,6 +18,7 @@ func (o *PilotOptions) bindFlags(flags *flag.FlagSet) {
 	flags.StringVar(&o.Model, "model", "", "requested model (default agent's configured model)")
 	flags.StringVar(&o.Columbo, "columbo", "columbo", "analyzer executable for before/after reconstructions")
 	flags.Var(&o.Checks, "check", "validation shell command; repeat to replace the default go build, vet and test checks")
+	flags.Var(&o.ReuseChecks, "reuse-check", "exact validation command safe to skip in another checkout; repeat to opt in")
 	flags.IntVar(&o.Limit, "limit", 12, "maximum findings, balanced across reaction groups and rules")
 	flags.IntVar(&o.Turns, "turns", 30, "maximum turns per default Claude invocation")
 	flags.IntVar(&o.Attempts, "attempts", 2, "maximum refactoring attempts per finding")

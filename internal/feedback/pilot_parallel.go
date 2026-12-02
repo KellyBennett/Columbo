@@ -18,6 +18,7 @@ type pilotRunner struct {
 
 func runPilotCases(ctx context.Context, options PilotOptions, cases []PilotCase, out io.Writer) int {
 	runner := &pilotRunner{options: options, cases: cases, out: out}
+	runner.options.revisionCache = newRevisionCache()
 	runner.checks = newPilotChecks(options.CheckParallel, func() {
 		runner.println("Validation waiting for a check slot")
 	})

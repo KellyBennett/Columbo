@@ -26,16 +26,24 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	return stdout.String(), nil
 }
 
+type ReusedExecution struct {
+	Prefix    string   `json:"prefix"`
+	Args      []string `json:"args"`
+	Directory string   `json:"directory"`
+	Seconds   float64  `json:"seconds"`
+}
+
 type CommandResult struct {
-	Args          []string `json:"args"`
-	Directory     string   `json:"directory"`
-	Exit          int      `json:"exit"`
-	TimedOut      bool     `json:"timed_out"`
-	Seconds       float64  `json:"seconds"`
-	Stdout        string   `json:"stdout"`
-	Stderr        string   `json:"stderr"`
-	Error         string   `json:"error,omitempty"`
-	EvidenceValid bool     `json:"evidence_valid,omitempty"`
+	Args          []string         `json:"args,omitempty"`
+	Directory     string           `json:"directory,omitempty"`
+	Exit          int              `json:"exit"`
+	TimedOut      bool             `json:"timed_out"`
+	Seconds       float64          `json:"seconds"`
+	Stdout        string           `json:"stdout"`
+	Stderr        string           `json:"stderr"`
+	Error         string           `json:"error,omitempty"`
+	ReusedFrom    *ReusedExecution `json:"reused_from,omitempty"`
+	EvidenceValid bool             `json:"evidence_valid,omitempty"`
 }
 
 func trialEnvironment(extra ...string) []string {
