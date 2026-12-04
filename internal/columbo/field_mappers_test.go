@@ -84,3 +84,13 @@ func TestFeatureEnvySkipsFieldMappers(t *testing.T) {
 		})
 	}
 }
+
+func TestFeatureEnvyQuotesTheMapperDecision(t *testing.T) {
+	h := &testHarness{T: t}
+	eligibility := "\n\t\tEligible: r.Status == \"active\" &&\n\t\t\tr.Age >= 18 && !r.Suspended,"
+	r := h.investigate(h.fixture(mapperPrelude+strings.Replace(literalMapper, "ELIGIBLE", eligibility, 1)), scopeConfig("feature-envy"))
+	require.Len(t, r.Cases, 1)
+	failure := r.Cases[0].Failures[0]
+	require.Equal(t, []any{"HC-2", "Does the value that holds this data make this decision?", `r.Status == "active" && r.Age >= 18 && !r.Suspended`, "Move Function onto Row", 40, 41},
+		[]any{failure.Check, failure.Ask, failure.Quote, failure.Cure, failure.Source.StartLine, failure.Source.EndLine})
+}
