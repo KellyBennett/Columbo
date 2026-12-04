@@ -140,17 +140,25 @@ func sortedDuplicateKeys(groups map[string][]Source) []string {
 }
 
 func (a *engine) reportDuplicateGroup(group duplicateGroup) error {
+	c, err := a.duplicateCase(group)
+	if err != nil {
+		return err
+	}
+	c.duplicateEvidence(group.sources, int(a.config.Counts["duplicate-tokens"]))
+	c.everyCopy(a, group.sources, a.repetitionCure(group.sources))
+	a.report.Cases = append(a.report.Cases, *c)
+	return nil
+}
+
+func (a *engine) duplicateCase(group duplicateGroup) (*Case, error) {
 	first := group.sources[0]
 	id, raw := identity("duplicate-code", first.File, first.Detail.Subject, group.key)
 	if err := a.claimIdentity(id, raw); err != nil {
-		return err
+		return nil, err
 	}
 	c := caseFromSource("duplicate-code", a.config.Severity["duplicate-code"], first)
 	c.ID = id
-	c.duplicateEvidence(group.sources, int(a.config.Counts["duplicate-tokens"]))
-	c.everyCopy(a, group.sources)
-	a.report.Cases = append(a.report.Cases, *c)
-	return nil
+	return c, nil
 }
 
 func (c *Case) duplicateEvidence(sources []Source, threshold int) {
@@ -161,8 +169,7 @@ func (c *Case) duplicateEvidence(sources []Source, threshold int) {
 		c.metric("duplicate-fragments", len(sources)).supportedBy(sources))
 }
 
-func (c *Case) everyCopy(a *engine, sources []Source) {
-	cure := a.repetitionCure(sources)
+func (c *Case) everyCopy(a *engine, sources []Source, cure string) {
 	for _, s := range sources {
 		c.Failures = append(c.Failures, a.repetitionFailure(a.fromOwner(s), cure))
 	}
