@@ -121,7 +121,7 @@ class PublisherTests(unittest.TestCase):
             with sqlite3.connect(path) as db:
                 db.execute("INSERT INTO advisory_groups VALUES ('test-evidence','choice-set','fixture.Context.Items','Review ownership','Bounded evidence')")
             annotations, summary = publisher.read_snapshot(path, 1)
-            self.assertEqual(11, len(annotations))
+            self.assertEqual(16, len(annotations))
             self.assertIn("test-evidence", summary)
             self.assertIn("Review ownership", summary)
 
@@ -132,16 +132,20 @@ class PublisherTests(unittest.TestCase):
             with sqlite3.connect(path) as db:
                 db.execute("INSERT INTO advisory_groups VALUES ('guarded','repeated-guarded-update','Quality < 50; ++ 1','Preserve surrounding conditions','Not proof of safe extraction')")
             annotations, summary = publisher.read_snapshot(path, 1)
-            self.assertEqual(11, len(annotations))
+            self.assertEqual(16, len(annotations))
             self.assertIn("repeated-guarded-update", summary)
             self.assertIn("Preserve surrounding conditions", summary)
 
     def test_real_snapshot_preserves_findings_and_policy(self):
         before = self.snapshot.read_bytes()
         annotations, summary = publisher.read_snapshot(self.snapshot, 1)
-        self.assertEqual(11, len(annotations))
+        self.assertEqual(16, len(annotations))
         self.assertEqual(before, self.snapshot.read_bytes())
-        self.assertIn("11 failed, 0 warned, 0 suppressed", summary)
+        self.assertIn("11 failed, 5 warned, 0 suppressed", summary)
+        warnings = [item for item in annotations if item["annotation_level"] == "warning"]
+        self.assertEqual(5, len(warnings))
+        self.assertTrue(all(item["title"] == "Columbo: swappable-parameters" for item in warnings))
+        self.assertTrue(all("Can two arguments of the same type be passed in each other's place?" in item["message"] for item in warnings))
         first = annotations[0]
         self.assertEqual(("all.go", 14, 26, "failure"),
                          (first["path"], first["start_line"], first["end_line"], first["annotation_level"]))
@@ -197,9 +201,9 @@ class PublisherTests(unittest.TestCase):
                 db.execute("UPDATE cases SET verdict='WARN' WHERE ordinal=0")
                 db.execute("UPDATE cases SET suppressed=1 WHERE ordinal=1")
             annotations, summary = publisher.read_snapshot(path, 1)
-        self.assertEqual(10, len(annotations))
+        self.assertEqual(15, len(annotations))
         self.assertEqual("warning", annotations[0]["annotation_level"])
-        self.assertIn("9 failed, 1 warned, 1 suppressed", summary)
+        self.assertIn("9 failed, 6 warned, 1 suppressed", summary)
         self.assertFalse(any("C-ad03ea5957" in item["message"] for item in annotations))
 
     def test_snapshot_without_dependency_origins_is_readable(self):
@@ -212,8 +216,8 @@ class PublisherTests(unittest.TestCase):
                 db.execute(f"DELETE FROM clue_values WHERE clue_id IN ({ids})")
                 db.execute(f"DELETE FROM clues WHERE id IN ({ids})")
             annotations, summary = publisher.read_snapshot(path, 1)
-        self.assertEqual(11, len(annotations))
-        self.assertIn("11 failed, 0 warned, 0 suppressed", summary)
+        self.assertEqual(16, len(annotations))
+        self.assertIn("11 failed, 5 warned, 0 suppressed", summary)
         finding = next(item for item in annotations if "excessive-dependencies" in item["title"])
         self.assertIn(DEPENDENCY_FAILURE, finding["message"])
         self.assertNotIn("Dependency origins", finding["message"])
@@ -271,8 +275,8 @@ class PublisherTests(unittest.TestCase):
         warning = next(item for item in annotations if item["title"] == "Columbo: generated-exclusion")
         self.assertEqual(("all.go", 3, 3, "warning"), (warning["path"], warning["start_line"], warning["end_line"], warning["annotation_level"]))
         self.assertEqual(message, warning["message"])
-        self.assertEqual(12, len(annotations))
-        self.assertIn("11 failed, 0 warned, 0 suppressed", summary)
+        self.assertEqual(17, len(annotations))
+        self.assertIn("11 failed, 5 warned, 0 suppressed", summary)
         self.assertIn("Analysis warnings:\n" + message, summary)
 
     def test_batches_do_not_drop_or_duplicate_findings(self):
@@ -356,7 +360,7 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(0, publisher.main())
         summary = sent[0]["output"]["summary"]
         self.assertTrue(summary.startswith("Columbo feedback skipped: the base commit could not be analyzed.\n\n"))
-        self.assertIn("11 failed, 0 warned, 0 suppressed", summary)
+        self.assertIn("11 failed, 5 warned, 0 suppressed", summary)
         self.assertEqual("failure", sent[-1]["conclusion"])
 
     def test_message_limits_are_utf8_byte_limits(self):
