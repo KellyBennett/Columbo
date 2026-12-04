@@ -117,7 +117,21 @@ Whether the smell blocks CI is a separate policy decision. A configured FAIL may
 
 ## Case
 
-A **Case** is the primary investigative and reporting unit presented to developers, agents, and CI. It contains the smell, its clues, receipts, diagnosis, leads, avoid guidance, severity, and verdict.
+A **Case** is the primary investigative and reporting unit presented to developers, agents, and CI. It contains the smell, its clues, receipts, diagnosis, leads, avoid guidance, failures, severity, and verdict.
+
+A **Failure** names one place where the case's code fails a check in the Four Qualities guide:
+
+```go
+type Failure struct {
+	Check  string
+	Ask    string
+	Source Source
+	Quote  string
+	Cure   string
+}
+```
+
+`Check` is the guide check id, such as `LC-2`. `Ask` is that check's question in plain words. `Source` is the failing expression, field, parameter or comment, and `Quote` is its text on one line, trimmed. `Cure` is a named refactoring, such as Inject Dependency. A case carries zero or more failures, in order; they never change its identity, verdict or suppression. A metric case with no detected failure is still a case. Posted text uses `Ask`, never `Check`, because a reader without the guide cannot use an id. Only failures carry finding-specific text, and only text quoted from the code or a cure named from a fixed list.
 
 Conceptually, multiple observations may point toward a common architectural cause. Case formation remains deliberately deterministic: **one triggered smell produces one case**. Columbo does not merge independently enforced smells into a larger verdict.
 
@@ -471,6 +485,8 @@ Dependency source sites are defined as follows: foreign package object reference
 
 ## Smell rules
 
+Each rule's guidance is the deterministic template below plus the rule's misfactorings, and each case may add failures (see Case). A rule's leads stay generic and are never tailored to one finding.
+
 ### Rule scope
 
 One check decides whether a file's declarations take part in a rule. A file in an excluded or generated file never takes part. A file in the **composition root** takes part only in `prose-comment` and `duplicate-code`. The composition root is every package named `main` and every package whose import path has a segment exactly equal to `cmd`, so `example.com/app/cmd/tool/wiring` is in it and `example.com/app/cmdline` is not. Composition-root declarations produce no declaration cases, and they are not occurrences for Data Clump or sites for Repeated Variant Decision or Selection + Use Coupling. SK-001 records the decision.
@@ -596,6 +612,7 @@ Pull request feedback is an opt-in, advisory adapter, separate from the gate. Wi
 - **Scope.** For GitHub's synthetic merge checkout, when its second parent matches the pull request head, the action compares against its first parent (the updated base tip); a direct head checkout uses the event's base SHA. It fetches the selected base by SHA and analyzes it in a temporary worktree with the analyzer built for the head and the head's configuration, so a pull request that tightens a threshold does not make existing cases look new. A head case is introduced when its ID is absent at base. It is made worse when both runs record a first limited clue of the same kind and the head's value is further past its limit. Only unsuppressed introduced or worsened cases receive comments, from every rule regardless of staged mode. Existing cases in untouched code stay silent.
 - **Base unavailable.** If the base cannot be fetched, checked out, or analyzed with exit 0 or 1, nothing is posted and the check summary leads with a warning. Head analysis exit 2 also posts nothing.
 - **One comment per case.** Each case keeps exactly one finding comment for the life of the pull request, found again through a hidden marker carrying its case ID and state. The comment anchors on the first added line inside the case's source receipts, then its primary range; otherwise it is a file-level comment on a changed file the case touches; otherwise it goes in the pull request conversation. A changed finding edits its comment in place, so reactions survive. When a case is no longer reported, its thread gets a reply naming the commit and is resolved, not deleted. If the case returns, the same thread is reopened. Resolving and reopening threads is best-effort: GitHub refuses it to a workflow token without `contents: write`, and then the reply still lands, with a warning, and the marker records that resolution is still owed. A later run with the permission resolves the thread without replying again. A thread a reviewer reopens after Columbo resolved it stays open. Running again on the same commit writes nothing.
+- **Message order.** A finding comment opens with the marker, the `**Columbo: <smell>** in <symbol> (<change>)` header and the verdict and case id. Then, in order: one bullet per failure, `<Ask> Line N: <quoted line>. Cure: <Cure>.` (a failure outside the case's file names its path); the leads under their heading; the Avoid lines, catalog first, then the rule's misfactorings; why and diagnosis; metrics; and the collapsed Evidence block. The reading note and the reaction prompt close it. A case with no failures omits the bullets and keeps the rest of the order.
 - **Permissions.** Comments need `pull-requests: write`; without it the step warns and succeeds. Pull requests from forks are skipped with a warning, because their workflow token cannot comment. Writes are spaced at least one second apart.
 - **Evidence.** The base snapshot, its report and exit status, and a summary of the comments created, updated, reopened and cleared are retained with the head's evidence.
 - **Collection.** Reading the feedback back is a separate command, `columbo-feedback`, with its own local SQLite store ([schema](internal/feedbackdb/schema.sql)) that is never a Columbo snapshot. `collect` uses REST GET requests and a read-only GraphQL query for review thread state. Each pull request's current records and immutable observation save in one transaction. Current records converge, while observations preserve earlier evidence. All current PR commits are collected regardless of commit date. `--checkout` retains available full Git objects and pins relevant revisions in an independent bare repository. `--artifacts` downloads available Columbo-named CI artifacts. Unavailable evidence is recorded explicitly. Feedback store version 1 migrates transactionally to version 2. `status` counts current reactions and "Columbo missed:" comments per rule. The analyzer and the action never read this store.
@@ -605,9 +622,9 @@ Pull request feedback is an opt-in, advisory adapter, separate from the gate. Wi
 
 SQLite is the sole reporting source of truth. Every analysis invocation writes one self-contained snapshot; without `--output`, the destination is a fresh `columbo-<token>.sqlite` filename in the operating system temporary directory using the random-token contract under CLI and exit codes. An explicit `--output PATH` selects that exact path. Earlier snapshots are preserved. It is an immutable analysis result for read-only consumption, not an accumulating history store, server, query service, migration framework, or complete program graph. Coverage is emitted evidence plus its supporting declarations/helpers; absence from the snapshot never proves absence from the codebase. There is no JSON export, alternate reporting mode, or parallel report renderer; optional GitHub workflow commands decorate the same stored-case summary.
 
-`report` holds one row with schema and Columbo versions; `PRAGMA user_version` matches the schema version and a dedicated Columbo application ID identifies the file. `summary` is a SQL view counting only unsuppressed FAIL/WARN and suppressed cases respectively. Preserve every case's original WARN/FAIL verdict even when suppressed. `files` contains unique module-relative paths; `declarations` preserves qualified symbols, including init/blank identities, and physical source coordinates.
+`report` holds one row with schema and Columbo versions; `PRAGMA user_version` matches the schema version and a dedicated Columbo application ID identifies the file. Readers accept snapshots from schema version 9 onward; a version 9 snapshot has no `case_failures` table and reads as cases with no failures. `summary` is a SQL view counting only unsuppressed FAIL/WARN and suppressed cases respectively. Preserve every case's original WARN/FAIL verdict even when suppressed. `files` contains unique module-relative paths; `declarations` preserves qualified symbols, including init/blank identities, and physical source coordinates.
 
-Use normalized tables for `cases`, role-bearing `case_declarations`, ordered `case_guidance`, `clues`/ordered `clue_values`, `dependencies`/`declaration_dependencies`/`dependency_receipts`, case-scoped `clusters`/`cluster_members`, `source_receipts`/both ordered expansion child tables/`clue_receipts`, `commits`/`case_history`/`case_history_files`, `suppressions`, `warnings`, and `policy_reviews`/`case_policy_reviews`. The [schema](internal/snapshotdb/schema.sql) defines the storage contract; [runnable discovery/evidence queries](docs/sqlite/) consume it. Stable evidence uses columns and child tables, not JSON payloads.
+Use normalized tables for `cases`, role-bearing `case_declarations`, ordered `case_guidance`, ordered `case_failures` (with the guide check id stored so pilots can tally by check), `clues`/ordered `clue_values`, `dependencies`/`declaration_dependencies`/`dependency_receipts`, case-scoped `clusters`/`cluster_members`, `source_receipts`/both ordered expansion child tables/`clue_receipts`, `commits`/`case_history`/`case_history_files`, `suppressions`, `warnings`, and `policy_reviews`/`case_policy_reviews`. The [schema](internal/snapshotdb/schema.sql) defines the storage contract; [runnable discovery/evidence queries](docs/sqlite/) consume it. Stable evidence uses columns and child tables, not JSON payloads.
 
 Every relationship uses a declared foreign key. Enforce primary/unique/check constraints and enable foreign keys. Case-scoped links, including clues/receipts and cluster/member/pair relationships, enforce same-case ownership. Clues carry explicit applicable declaration, cluster, and member/pair references from analysis; pair overlaps reference both members. Writers MUST NOT recover these links by parsing display subjects. `clue_receipts` contains actual established support links; merely sharing a case is insufficient. Keep original subjects for fidelity. Inventory-only dependency evidence (`dependency-inventory`) stays unscored and cannot increase dependency counts or helper overlap.
 
@@ -655,6 +672,18 @@ Use these literal templates; replace {symbol} with the primary qualified symbol.
 | cosmetic-extraction | Single-use helper sequences can retain the original procedure's coupling while hiding its metrics. | {symbol} has helper clusters meeting the configured overlap conditions, and candidate expansion exceeds a configured metric limit; this may be cosmetic decomposition even if the helper names sound meaningful. | Review the qualifying helpers with their shared inputs and dependencies.; Establish cohesive boundaries with distinct ownership and collaboration. | Creating stepOne/stepTwo/stepThree helpers solely to satisfy metrics.; Treating a meaningful name as proof of a meaningful boundary.; Suppressing the case without documented justification. |
 
 All cases retain the same template for their smell regardless of severity, suppression, or history; provisional review notes are separate.
+
+#### Misfactorings
+
+Avoid lines learned from pilots live in a separate library keyed by smell, not in the templates above. Each case's Avoid list is its template's Avoid cells followed by its rule's misfactorings, in this order. A rule has at most three misfactorings, and every entry cites at least one pilot case that showed the move; a test enforces both. Retire an entry when two consecutive pilots record no instance of its move. Seed entries cite placeholder ids (`audit-107-<smell>-<n>`) until the issue 107 audit's case ids are recorded.
+
+| Smell | Avoid (appended after the template's Avoid cells) |
+|---|---|
+| duplicate-code | Telling the copies apart with boolean flags. |
+| duplicate-code | Merging the copies into a helper that takes two parameters of the same type. |
+| prose-comment | Putting deleted reasoning back as a comment elsewhere. |
+| high-cognitive-complexity | Turning a switch on a kind into several boolean traits. |
+| excessive-dependencies | Moving construction into a helper the unit still calls. |
 
 ## Implementation constraints
 
