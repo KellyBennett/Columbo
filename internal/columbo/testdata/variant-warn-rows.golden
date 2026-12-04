@@ -23,6 +23,8 @@
 "C-e8720c9979" | 2 | "primary"
 "C-e8720c9979" | 3 | "evidence"
 
+[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+
 [case_guidance] case_id | kind | ordinal | item
 "C-6e85826d00" | "avoid" | 0 | "Adding wrapper objects, broad visitor protocols, or no-op methods solely to clear the finding without improving cohesion or reducing coupling."
 "C-6e85826d00" | "avoid" | 1 | "Moving each decision into a differently named helper while retaining the repeated variant knowledge."
@@ -174,7 +176,7 @@
 [refactoring_stages] id | ordinal | name | task | state | pending_definition | issue_count
 
 [report] id | schema_version | columbo_version
-1 | 9 | "test"
+1 | 10 | "test"
 
 [role_candidate_case_links] candidate_id | case_id
 

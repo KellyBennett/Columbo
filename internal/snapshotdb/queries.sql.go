@@ -691,6 +691,43 @@ func (q *Queries) InsertExpansionSite(ctx context.Context, arg InsertExpansionSi
 	return err
 }
 
+const insertFailure = `-- name: InsertFailure :exec
+INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,start_offset,end_offset,quote,cure) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+`
+
+type InsertFailureParams struct {
+	CaseID      string
+	Ordinal     int64
+	CheckID     string
+	Ask         string
+	SourceKind  string
+	FileID      int64
+	StartLine   int64
+	EndLine     int64
+	StartOffset int64
+	EndOffset   int64
+	Quote       string
+	Cure        string
+}
+
+func (q *Queries) InsertFailure(ctx context.Context, arg InsertFailureParams) error {
+	_, err := q.db.ExecContext(ctx, insertFailure,
+		arg.CaseID,
+		arg.Ordinal,
+		arg.CheckID,
+		arg.Ask,
+		arg.SourceKind,
+		arg.FileID,
+		arg.StartLine,
+		arg.EndLine,
+		arg.StartOffset,
+		arg.EndOffset,
+		arg.Quote,
+		arg.Cure,
+	)
+	return err
+}
+
 const insertFile = `-- name: InsertFile :execlastid
 INSERT INTO files(path) VALUES (?)
 `

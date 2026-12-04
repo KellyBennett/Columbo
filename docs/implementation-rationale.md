@@ -333,7 +333,7 @@ switch/equality. Typed constants must match; untyped constants are permitted.
 
 ## internal/snapshotdb/lifecycle.go
 
-SchemaVersion and SQLiteApplicationID identify the only supported snapshot.
+SchemaVersion and SQLiteApplicationID identify the snapshot this build writes. Readers also accept every version from oldestReadableSchemaVersion up; an older version's expected schema is the current DDL with its report version check rewritten and the tables in schemaAdditions for later versions dropped.
 
 The embedded file is also sqlc's schema input. Do not maintain a second DDL.
 

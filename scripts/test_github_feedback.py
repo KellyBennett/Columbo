@@ -19,11 +19,13 @@ spec = importlib.util.spec_from_file_location("github_feedback", Path(__file__).
 feedback = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = feedback
 spec.loader.exec_module(feedback)
+columbo_snapshot = sys.modules["columbo_snapshot"]
 
 HEAD_SHA = "c" * 40
 PARAMETERS = "C-ad03ea5957"
 LONG_FUNCTION = "C-b10bccb46b"
 FEATURE_ENVY = "C-4063b2b57c"
+COLLABORATOR_ASK = "Is the collaborator received rather than built?"
 
 
 def rename_case(path, old, new):
@@ -39,6 +41,20 @@ def edit(path, *statements):
     with contextlib.closing(sqlite3.connect(path)) as db, db:
         for statement in statements:
             db.execute(*statement) if isinstance(statement, tuple) else db.execute(statement)
+
+
+def add_failure(path, case_id, ordinal, line, quote, check="LC-1", ask=COLLABORATOR_ASK, cure="Inject Dependency."):
+    edit(path, ("""
+        INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,
+                                  start_offset,end_offset,quote,cure)
+        SELECT c.id,?,?,?,'construction',d.file_id,?,?,0,0,?,? FROM cases c
+        JOIN declarations d ON d.id=c.primary_declaration_id WHERE c.id=?
+    """, (ordinal, check, ask, line, line, quote, cure, case_id)))
+
+
+def downgrade_to_version_9(path):
+    edit(path, "DROP TABLE case_failures", "PRAGMA ignore_check_constraints=ON",
+         "UPDATE report SET schema_version=9", "PRAGMA user_version=9")
 
 
 class FakePullRequest:
@@ -161,6 +177,24 @@ class FeedbackTests(unittest.TestCase):
 
     def cases(self, path=None):
         return feedback.read_cases(path or self.head, ".")
+
+    # Reading the snapshot
+
+    def test_failures_load_in_order_with_their_check(self):
+        add_failure(self.head, LONG_FUNCTION, 1, 20, "second := build()", check="EC-2")
+        add_failure(self.head, LONG_FUNCTION, 0, 14, "client := store.NewClient(cfg)")
+        with columbo_snapshot.open_snapshot(self.head) as snapshot:
+            failures = snapshot.failures(LONG_FUNCTION)
+            self.assertEqual([], snapshot.failures(PARAMETERS))
+        self.assertEqual([("LC-1", 14, "client := store.NewClient(cfg)"), ("EC-2", 20, "second := build()")],
+                         [(failure.check, failure.line, failure.quote) for failure in failures])
+        self.assertEqual(("all.go", COLLABORATOR_ASK, "Inject Dependency."), (failures[0].path, failures[0].ask, failures[0].cure))
+
+    def test_a_snapshot_written_before_failures_still_reads(self):
+        downgrade_to_version_9(self.head)
+        with columbo_snapshot.open_snapshot(self.head) as snapshot:
+            self.assertEqual([], snapshot.failures(LONG_FUNCTION))
+        self.assertIn(LONG_FUNCTION, self.cases())
 
     # What gets reported
 

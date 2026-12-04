@@ -35,6 +35,7 @@ type Querier interface {
 	InsertDependencyReceipt(ctx context.Context, arg InsertDependencyReceiptParams) error
 	InsertExpansionDeclaration(ctx context.Context, arg InsertExpansionDeclarationParams) error
 	InsertExpansionSite(ctx context.Context, arg InsertExpansionSiteParams) error
+	InsertFailure(ctx context.Context, arg InsertFailureParams) error
 	InsertFile(ctx context.Context, arg InsertFileParams) (int64, error)
 	InsertGuidance(ctx context.Context, arg InsertGuidanceParams) error
 	InsertHistory(ctx context.Context, arg InsertHistoryParams) error

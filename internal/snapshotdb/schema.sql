@@ -1,7 +1,7 @@
 
 CREATE TABLE report (
  id INTEGER PRIMARY KEY CHECK (id = 1),
- schema_version INTEGER NOT NULL CHECK (schema_version = 9),
+ schema_version INTEGER NOT NULL CHECK (schema_version = 10),
  columbo_version TEXT NOT NULL
 ) STRICT;
 CREATE TABLE files (
@@ -48,6 +48,23 @@ CREATE TABLE case_guidance (
  item TEXT NOT NULL,
  PRIMARY KEY (case_id, kind, ordinal)
 ) STRICT;
+CREATE TABLE case_failures (
+ case_id TEXT NOT NULL REFERENCES cases(id),
+ ordinal INTEGER NOT NULL CHECK (ordinal >= 0),
+ check_id TEXT NOT NULL CHECK (length(check_id) > 0),
+ ask TEXT NOT NULL CHECK (length(ask) > 0),
+ source_kind TEXT NOT NULL,
+ file_id INTEGER NOT NULL REFERENCES files(id),
+ start_line INTEGER NOT NULL CHECK (start_line > 0),
+ end_line INTEGER NOT NULL CHECK (end_line >= start_line),
+ start_offset INTEGER NOT NULL CHECK (start_offset >= 0),
+ end_offset INTEGER NOT NULL CHECK (end_offset >= start_offset),
+ quote TEXT NOT NULL CHECK (instr(quote, char(10)) = 0),
+ cure TEXT NOT NULL CHECK (length(cure) > 0),
+ PRIMARY KEY (case_id, ordinal)
+) STRICT;
+CREATE INDEX case_failures_check ON case_failures(check_id);
+CREATE INDEX case_failures_file ON case_failures(file_id);
 CREATE TABLE dependencies (
  id INTEGER PRIMARY KEY,
  identity TEXT NOT NULL UNIQUE CHECK (length(identity) > 0)
