@@ -80,10 +80,18 @@ type Case struct {
 	Diagnosis              string            `json:"diagnosis"`
 	Leads                  []string          `json:"leads"`
 	Avoid                  []string          `json:"avoid"`
+	Failures               []Failure         `json:"failures"`
 	Receipts               []any             `json:"receipts"`
 	PolicyReviews          []PolicyReview    `json:"policy_reviews"`
 	PrimaryDeclaration     *DeclarationRef   `json:"-"`
 	SupportingDeclarations []CaseDeclaration `json:"-"`
+}
+type Failure struct {
+	Check  string `json:"check"`
+	Ask    string `json:"ask"`
+	Source Source `json:"source"`
+	Quote  string `json:"quote"`
+	Cure   string `json:"cure"`
 }
 type Clue struct {
 	Kind               string          `json:"kind"`
@@ -343,7 +351,7 @@ func (s Source) withExpansion(trace *expansion) Source {
 }
 
 func emptyCase() *Case {
-	return &Case{Clues: []Clue{}, Clusters: []Cluster{}, Leads: []string{}, Avoid: []string{}, Receipts: []any{}, PolicyReviews: []PolicyReview{}}
+	return &Case{Clues: []Clue{}, Clusters: []Cluster{}, Leads: []string{}, Avoid: []string{}, Failures: []Failure{}, Receipts: []any{}, PolicyReviews: []PolicyReview{}}
 }
 func caseFromSource(smell, severity string, source Source) *Case {
 	c := emptyCase()
