@@ -340,6 +340,18 @@ Provisional entries are permitted during dogfooding. Before public v1 release, e
 - **Resolution:** Revised from analyzing every package alike. Accepted price: up to 3 worked findings under `cmd/` in the audited sample are no longer reported.
 - **Required regression coverage:** `TestCompositionRootSkipsMetricRules` (a library package and a `cmdline` package fail; `package main` and a `cmd/.../wiring` package pass), `TestCompositionRootKeepsProseCommentsAndDuplicates`, `TestCompositionRootDeclarationsAreNotClumpOccurrences` and `TestCompositionRootDeclarationsAreNotVariantSites`.
 
+### SK-002: a function returning one literal is not a long function
+
+- **Status:** `revised`.
+- **Decision:** Long Function skips a function whose body is exactly one `return` statement with one result that is a composite literal, possibly parenthesized. `&T{...}`, a literal assigned to a variable first, or any other statement keeps the rule on.
+- **Rationale:** Go has no constant slices or maps, so returning a fresh literal is how a package exposes an immutable table. Lifting the literal into a package `var` to shorten the function would make a mutable global.
+- **Applicability:** No case carries this note; a skipped function produces no Long Function case.
+- **Review note:** "A function that only returns one composite literal is a literal table, not a long function."
+- **Human-review prompt:** "Show the human the literal table. Discuss whether its entries belong in a data file or in code."
+- **Required evidence:** Literal-table findings graded post-less in issue #107's audit.
+- **Resolution:** Revised from counting every function body. The other rules still see the function.
+- **Required regression coverage:** `TestLongFunctionSkipsOneLiteralCatalog` (the returned catalog literal passes; the same entries appended in a loop fail).
+
 ## Advisory evidence
 
 Every analysis MUST collect choice-set and nested field-decision evidence and persist it in the same SQLite transaction as other findings. The recognition contracts are [choice-set evidence](docs/choice-set-evidence.md) and [nested field-decision evidence](docs/tangle-evidence.md). No collector-specific enablement or output flags, JSON sidecars, or alternative publication path exist.
@@ -441,7 +453,7 @@ One check decides whether a file's declarations take part in a rule. A file in a
 
 ### Long Function
 
-Trigger when counted source lines > `function-lines` (default 10). Leads must emphasize cohesive responsibilities and ownership. Avoid guidance must explicitly reject arbitrary helper extraction solely to reduce lines.
+Trigger when counted source lines > `function-lines` (default 10). Leads must emphasize cohesive responsibilities and ownership. Avoid guidance must explicitly reject arbitrary helper extraction solely to reduce lines. A function whose body is a single `return` of one composite literal, possibly parenthesized, is skipped (SK-002).
 
 ### Long Parameter List
 
