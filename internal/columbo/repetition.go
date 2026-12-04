@@ -86,7 +86,8 @@ func (a *engine) fileAt(rel string) *file {
 }
 
 func (f *file) quote(s Source) string {
-	for line := range strings.SplitSeq(string(f.data[s.StartOffset:s.EndOffset]), "\n") {
+	lineStart := f.tf.Offset(f.tf.LineStart(s.StartLine))
+	for line := range strings.SplitSeq(string(f.data[lineStart:s.EndOffset]), "\n") {
 		if trimmed := strings.TrimSpace(line); trimmed != "" {
 			return trimmed
 		}
