@@ -112,12 +112,13 @@ func variantChainTails(body *ast.BlockStmt) map[*ast.IfStmt]bool {
 
 type variantDomainKind interface {
 	interpret(s *variantSite, node ast.Node, tails map[*ast.IfStmt]bool) bool
+	failures(group variantGroup) []Failure
 }
 
 type valueDomainKind struct{}
 type typeDomainKind struct{}
 
-var variantDomainKinds = []variantDomainKind{valueDomainKind{}, typeDomainKind{}}
+var variantDomainKinds = []variantDomainKind{valueDomainKind{}, typeDomainKind{}, flagDomainKind{}}
 
 func (s *variantSite) interpret(node ast.Node, tails map[*ast.IfStmt]bool) bool {
 	for _, kind := range variantDomainKinds {
@@ -139,6 +140,9 @@ func (valueDomainKind) interpret(s *variantSite, node ast.Node, tails map[*ast.I
 	}
 	return false
 }
+
+func (valueDomainKind) failures(variantGroup) []Failure { return nil }
+func (typeDomainKind) failures(variantGroup) []Failure  { return nil }
 
 func (typeDomainKind) interpret(s *variantSite, node ast.Node, _ map[*ast.IfStmt]bool) bool {
 	n, ok := node.(*ast.TypeSwitchStmt)
@@ -320,6 +324,7 @@ func (a *engine) reportVariants(domain string, group variantGroup) error {
 	c.ID = id
 	c.Receipts = []any{}
 	a.variantCaseEvidence(c, domain, group)
+	c.Failures = append(c.Failures, group.sites[0].kind.failures(group)...)
 	a.report.Cases = append(a.report.Cases, *c)
 	return nil
 }
