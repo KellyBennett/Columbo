@@ -178,6 +178,10 @@
 
 [source_config] scan_id | config_path | config_file_id | config_sha256 | staged | history | max_commits
 
+[source_config_adapter_patterns] scan_id | ordinal | pattern
+
+[source_config_adapters] scan_id | configured
+
 [source_config_counts] scan_id | name | value
 
 [source_config_exclusions] scan_id | ordinal | pattern

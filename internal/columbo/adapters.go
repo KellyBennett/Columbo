@@ -47,11 +47,12 @@ func findAdapters(pkgs []*packages.Package, configured []string) adapterPackages
 	if configured != nil {
 		return adapters
 	}
-	for _, p := range pkgs {
-		if p.Types != nil && declaresIOHolder(p.Types) {
+	packages.Visit(pkgs, func(p *packages.Package) bool {
+		if p.Module != nil && p.Module.Main && p.Types != nil && declaresIOHolder(p.Types) {
 			adapters.inferred[p.PkgPath] = true
 		}
-	}
+		return true
+	}, nil)
 	return adapters
 }
 

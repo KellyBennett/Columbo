@@ -10,7 +10,11 @@ import (
 )
 
 func RenderSnapshot(queries snapshotdb.Querier, path string) ([]byte, int, error) {
-	renderer := &snapshotRenderer{queries: queries}
+	identity, err := queries.ReportIdentity(context.Background())
+	if err != nil {
+		return nil, 2, err
+	}
+	renderer := &snapshotRenderer{queries: queries, schemaVersion: identity.SchemaVersion}
 	if err := renderer.render(path); err != nil {
 		return nil, 2, err
 	}
@@ -18,9 +22,10 @@ func RenderSnapshot(queries snapshotdb.Querier, path string) ([]byte, int, error
 }
 
 type snapshotRenderer struct {
-	queries snapshotdb.Querier
-	buffer  bytes.Buffer
-	failed  int64
+	queries       snapshotdb.Querier
+	schemaVersion int64
+	buffer        bytes.Buffer
+	failed        int64
 }
 
 func (r *snapshotRenderer) emit(format string, args ...any) {
@@ -106,6 +111,9 @@ func (r *snapshotRenderer) suppressions(id string) error {
 }
 
 func (r *snapshotRenderer) failures(id string) error {
+	if r.schemaVersion < 10 {
+		return nil
+	}
 	entries, err := r.queries.SummaryFailures(context.Background(), snapshotdb.SummaryFailuresParams{CaseID: id})
 	if err != nil {
 		return err

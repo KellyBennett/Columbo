@@ -503,6 +503,16 @@ CREATE TABLE source_config_exclusions (
  pattern TEXT NOT NULL,
  PRIMARY KEY (scan_id, ordinal)
 ) STRICT;
+CREATE TABLE source_config_adapters (
+ scan_id INTEGER PRIMARY KEY DEFAULT 1 REFERENCES source_config(scan_id),
+ configured INTEGER NOT NULL CHECK (configured IN (0, 1))
+) STRICT;
+CREATE TABLE source_config_adapter_patterns (
+ scan_id INTEGER NOT NULL DEFAULT 1 REFERENCES source_config_adapters(scan_id),
+ ordinal INTEGER NOT NULL CHECK (ordinal >= 0),
+ pattern TEXT NOT NULL,
+ PRIMARY KEY (scan_id, ordinal)
+) STRICT;
 CREATE TABLE source_ranges (
  id INTEGER PRIMARY KEY,
  file_id INTEGER NOT NULL REFERENCES source_files(file_id),

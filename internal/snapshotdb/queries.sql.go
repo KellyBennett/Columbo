@@ -993,6 +993,33 @@ func (q *Queries) InsertSourceConfig(ctx context.Context, arg InsertSourceConfig
 	return err
 }
 
+const insertSourceConfigAdapterPattern = `-- name: InsertSourceConfigAdapterPattern :exec
+INSERT INTO source_config_adapter_patterns(ordinal,pattern) VALUES (?,?)
+`
+
+type InsertSourceConfigAdapterPatternParams struct {
+	Ordinal int64
+	Pattern string
+}
+
+func (q *Queries) InsertSourceConfigAdapterPattern(ctx context.Context, arg InsertSourceConfigAdapterPatternParams) error {
+	_, err := q.db.ExecContext(ctx, insertSourceConfigAdapterPattern, arg.Ordinal, arg.Pattern)
+	return err
+}
+
+const insertSourceConfigAdapters = `-- name: InsertSourceConfigAdapters :exec
+INSERT INTO source_config_adapters(configured) VALUES (?)
+`
+
+type InsertSourceConfigAdaptersParams struct {
+	Configured int64
+}
+
+func (q *Queries) InsertSourceConfigAdapters(ctx context.Context, arg InsertSourceConfigAdaptersParams) error {
+	_, err := q.db.ExecContext(ctx, insertSourceConfigAdapters, arg.Configured)
+	return err
+}
+
 const insertSourceConfigCount = `-- name: InsertSourceConfigCount :exec
 INSERT INTO source_config_counts(name,value) VALUES (?,?)
 `
@@ -1458,6 +1485,49 @@ func (q *Queries) InspectionCalls(ctx context.Context, arg InspectionCallsParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const inspectionConfigAdapterPatterns = `-- name: InspectionConfigAdapterPatterns :many
+SELECT ordinal,pattern FROM source_config_adapter_patterns ORDER BY ordinal
+`
+
+type InspectionConfigAdapterPatternsRow struct {
+	Ordinal int64
+	Pattern string
+}
+
+func (q *Queries) InspectionConfigAdapterPatterns(ctx context.Context) ([]InspectionConfigAdapterPatternsRow, error) {
+	rows, err := q.db.QueryContext(ctx, inspectionConfigAdapterPatterns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InspectionConfigAdapterPatternsRow
+	for rows.Next() {
+		var i InspectionConfigAdapterPatternsRow
+		if err := rows.Scan(&i.Ordinal, &i.Pattern); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const inspectionConfigAdapters = `-- name: InspectionConfigAdapters :one
+SELECT configured FROM source_config_adapters WHERE scan_id=1
+`
+
+func (q *Queries) InspectionConfigAdapters(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, inspectionConfigAdapters)
+	var configured int64
+	err := row.Scan(&configured)
+	return configured, err
 }
 
 const inspectionConfigCounts = `-- name: InspectionConfigCounts :many

@@ -12,6 +12,36 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestInspectionSnapshotPreservesAdapterConfiguration(t *testing.T) {
+	for _, scenario := range []struct {
+		name       string
+		patterns   []string
+		configured int64
+	}{
+		{"inferred", nil, 0},
+		{"disabled", []string{}, 1},
+		{"configured", []string{"fixture/store", "fixture/*/adapter"}, 1},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			config := quiet()
+			config.Adapters = scenario.patterns
+			report, err := Analyze((&testHarness{T: t}).fixture("package fixture\nfunc F() {}\n"), []string{"./..."}, config)
+			require.NoError(t, err)
+			queries := inspectionSQLReader(t, report)
+			configured, err := queries.InspectionConfigAdapters(t.Context())
+			require.NoError(t, err)
+			require.Equal(t, scenario.configured, configured)
+			patterns, err := queries.InspectionConfigAdapterPatterns(t.Context())
+			require.NoError(t, err)
+			require.Len(t, patterns, len(scenario.patterns))
+			for ordinal, pattern := range patterns {
+				require.Equal(t, int64(ordinal), pattern.Ordinal)
+				require.Equal(t, scenario.patterns[ordinal], pattern.Pattern)
+			}
+		})
+	}
+}
+
 func TestInspectionSnapshotRejectsUnboundIdentity(t *testing.T) {
 	root := inspectionTestModule(t)
 	inspectionSQLWriteFile(t, root, ".columbo.yml", "history:\n  enabled: false\n")

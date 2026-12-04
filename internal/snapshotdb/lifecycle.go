@@ -18,7 +18,7 @@ const SchemaVersion = 10
 const oldestReadableSchemaVersion = 9
 const SQLiteApplicationID = 0x434c4d42
 
-var schemaAdditions = map[int][]string{10: {"case_failures"}}
+var schemaAdditions = map[int][]string{10: {"case_failures", "source_config_adapter_patterns", "source_config_adapters"}}
 
 //go:embed schema.sql
 var sqliteSchema string
