@@ -266,14 +266,14 @@ class FeedbackTests(unittest.TestCase):
 
     def test_working_directory_prefixes_snapshot_paths(self):
         cases = feedback.read_cases(self.head, "./services/api/")
-        self.assertEqual(feedback.Span("services/api/all.go", 13, 25), cases[LONG_FUNCTION].primary)
-        pull_request = FakePullRequest([dict(filename="services/api/all.go", patch=patch_adding(14, 26))])
+        self.assertEqual(feedback.Span("services/api/all.go", 14, 26), cases[LONG_FUNCTION].primary)
+        pull_request = FakePullRequest([dict(filename="services/api/all.go", patch=patch_adding(15, 27))])
         self.run_feedback(pull_request, working_directory="services/api")
-        self.assertEqual({("create-review", "services/api/all.go", 26), ("create-review", "services/api/all.go", 14)},
+        self.assertEqual({("create-review", "services/api/all.go", 27), ("create-review", "services/api/all.go", 15)},
                          set(pull_request.writes))
 
     def test_a_line_github_refuses_falls_back_to_a_file_comment(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))], reject_lines=True)
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))], reject_lines=True)
         self.run_feedback(pull_request)
         self.assertIn(("create-review", "all.go", None), pull_request.writes)
 
@@ -287,41 +287,49 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(sorted(positions), positions, markers)
 
     def test_a_finding_leads_with_its_failures_and_counts_last(self):
-        add_failure(self.head, DEPENDENCIES, 0, 14, "client := store.NewClient(cfg)")
-        body = self.rendered(DEPENDENCIES)
-        case = self.cases()[DEPENDENCIES]
+        add_failure(self.head, LONG_FUNCTION, 0, 14, "client := store.NewClient(cfg)")
+        body = self.rendered(LONG_FUNCTION)
+        case = self.cases()[LONG_FUNCTION]
         bullet = f"- {COLLABORATOR_ASK} Line 14: `client := store.NewClient(cfg)`. Cure: Inject Dependency."
-        self.require_order(body, f"**Columbo: excessive-dependencies** in `{case.symbol}` (introduced)",
-                           f"FAIL, case `{DEPENDENCIES}`.", bullet, f"**{feedback.LEADS_TITLE}**", "**Avoid**",
-                           case.why, case.diagnosis, case.metrics[0], "<details><summary>Evidence</summary>",
-                           feedback.READING_NOTE, feedback.REACTION_PROMPT)
+        self.require_order(body, f"**Columbo: long-function** in `{case.symbol}` (introduced)",
+                           f"FAIL, case `{LONG_FUNCTION}`.", bullet, f"**{feedback.LEADS_TITLE}**", "**Avoid**",
+                           case.why, case.diagnosis, case.metrics[0], feedback.READING_NOTE, feedback.REACTION_PROMPT)
         self.assertNotIn("LC-1", body)
 
-    def test_a_finding_with_no_failures_keeps_every_section_in_the_new_order(self):
+    def test_a_dependency_finding_names_its_failing_check_without_a_count(self):
         body = self.rendered(DEPENDENCIES)
-        case = self.cases()[DEPENDENCIES]
-        self.require_order(body, f"FAIL, case `{DEPENDENCIES}`.", f"**{feedback.LEADS_TITLE}**", "**Avoid**",
-                           case.why, case.diagnosis, case.metrics[0], "<details><summary>Evidence</summary>")
-        self.assertIn(f"FAIL, case `{DEPENDENCIES}`.\n\n**{feedback.LEADS_TITLE}**", body)
+        bullet = f'- {COLLABORATOR_ASK} Line 40: `sql.Open("driver", "dsn")`. Cure: Inject Dependency.'
+        self.require_order(body, f"FAIL, case `{DEPENDENCIES}`.", bullet, f"**{feedback.LEADS_TITLE}**", "**Avoid**",
+                           "<details><summary>Evidence</summary>")
+        self.assertEqual((), self.cases()[DEPENDENCIES].metrics)
+        self.assertNotIn("limit", body)
+
+    def test_a_finding_with_no_failures_keeps_every_section_in_the_new_order(self):
+        body = self.rendered(LONG_FUNCTION)
+        case = self.cases()[LONG_FUNCTION]
+        self.require_order(body, f"FAIL, case `{LONG_FUNCTION}`.", f"**{feedback.LEADS_TITLE}**", "**Avoid**",
+                           case.why, case.diagnosis, case.metrics[0])
+        self.assertIn(f"FAIL, case `{LONG_FUNCTION}`.\n\n**{feedback.LEADS_TITLE}**", body)
 
     def test_avoid_lists_catalog_lines_then_misfactorings(self):
         body = self.rendered(DEPENDENCIES)
-        self.require_order(body, "- Treating a lower dependency score as proof of a better design.",
+        self.require_order(body, "- Declaring an interface that mirrors every method of the concrete type.",
                            "- Moving construction into a helper the unit still calls.")
 
     def test_a_failure_elsewhere_names_its_file_and_quotes_backticks_safely(self):
         edit(self.head, "INSERT INTO files(path) VALUES ('store/client.go')")
-        add_failure(self.head, DEPENDENCIES, 0, 7, "x := `raw`", cure="Inject Dependency")
-        edit(self.head, "UPDATE case_failures SET file_id=(SELECT id FROM files WHERE path='store/client.go')")
-        body = self.rendered(DEPENDENCIES)
+        add_failure(self.head, LONG_FUNCTION, 0, 7, "x := `raw`", cure="Inject Dependency")
+        edit(self.head, ("UPDATE case_failures SET file_id=(SELECT id FROM files WHERE path='store/client.go') WHERE case_id=?",
+                         (LONG_FUNCTION,)))
+        body = self.rendered(LONG_FUNCTION)
         self.assertIn(f"- {COLLABORATOR_ASK} `store/client.go` line 7: `` x := `raw` ``. Cure: Inject Dependency.\n", body)
 
     def test_finding_comment_carries_marker_evidence_and_reaction_prompt(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))])
         output = self.run_feedback(pull_request)
         kind, _, comment, state = pull_request.finding(PARAMETERS)
         body = comment["body"]
-        self.assertEqual((feedback.Kind.REVIEW, feedback.State.OPEN, 26), (kind, state, comment["line"]))
+        self.assertEqual((feedback.Kind.REVIEW, feedback.State.OPEN, 27), (kind, state, comment["line"]))
         self.assertTrue(body.startswith(f"<!-- columbo-feedback case={PARAMETERS} role=finding state=open -->\n"))
         self.assertIn("**Columbo: long-parameter-list** in `fixture.Parameters` (introduced)", body)
         self.assertIn("parameters fixture.Parameters: 5 (limit > 4)", body)
@@ -346,7 +354,7 @@ class FeedbackTests(unittest.TestCase):
     # Across runs and pushes
 
     def test_running_twice_on_the_same_commit_writes_nothing_the_second_time(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))])
         self.run_feedback(pull_request)
         self.assertEqual(2, len(pull_request.writes))
         pull_request.writes.clear()
@@ -355,7 +363,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual({"created": 0, "updated": 0, "reopened": 0, "cleared": 0}, self.evidence["outcomes"])
 
     def test_a_changed_finding_edits_its_comment_in_place(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))])
         self.run_feedback(pull_request)
         _, comment_id, _, _ = pull_request.finding(PARAMETERS)
         pull_request.writes.clear()
@@ -365,7 +373,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn("WARN, case", pull_request.finding(PARAMETERS)[2]["body"])
 
     def test_a_vanished_case_is_cleared_and_resolved_once(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))])
         self.run_feedback(pull_request)
         _, comment_id, _, _ = pull_request.finding(PARAMETERS)
         later = self.root / "later.sqlite"
@@ -381,7 +389,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual([], pull_request.writes)
 
     def test_a_token_that_cannot_resolve_threads_still_clears_once(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))], forbid_resolve=True)
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))], forbid_resolve=True)
         self.run_feedback(pull_request)
         _, comment_id, _, _ = pull_request.finding(PARAMETERS)
         later = self.root / "later.sqlite"
@@ -397,7 +405,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual([], pull_request.writes)
 
     def test_a_thread_left_open_by_a_denied_resolve_closes_once_permission_returns(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))], forbid_resolve=True)
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))], forbid_resolve=True)
         self.run_feedback(pull_request)
         _, comment_id, _, _ = pull_request.finding(PARAMETERS)
         later = self.root / "later.sqlite"
@@ -415,7 +423,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual([], pull_request.writes)
 
     def test_a_reviewer_reopening_a_cleared_thread_keeps_it_open(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))])
         self.run_feedback(pull_request)
         _, comment_id, _, _ = pull_request.finding(PARAMETERS)
         later = self.root / "later.sqlite"
@@ -439,7 +447,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(feedback.State.CLEARED, pull_request.finding(PARAMETERS)[3])
 
     def test_a_suppressed_case_is_cleared_as_suppressed(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))])
         self.run_feedback(pull_request)
         _, comment_id, _, _ = pull_request.finding(PARAMETERS)
         edit(self.head, f"UPDATE cases SET suppressed=1 WHERE id='{PARAMETERS}'")
@@ -447,7 +455,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual([f"Suppressed in {'f' * 40}."], pull_request.replies_to(comment_id))
 
     def test_a_case_that_returns_reopens_its_one_comment(self):
-        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
+        pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(27))])
         self.run_feedback(pull_request)
         _, comment_id, _, _ = pull_request.finding(PARAMETERS)
         later = self.root / "later.sqlite"

@@ -1,6 +1,7 @@
 package columbo
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -16,15 +17,14 @@ func New(input Input, options ...Option) (Result, error) { return Result{}, nil 
 func dependencyUseCase(t *testing.T, source string) Case {
 	t.Helper()
 	h := &testHarness{T: t}
-	config := dependencyConfig()
-	config.Counts["dependencies"] = 1
-	report := h.investigate(h.fixture(source), config)
-	for _, finding := range report.Cases {
-		if finding.Symbol == "fixture.F" {
-			return finding
+	engine := h.loadDependencyFixture(h.fixture(source), quiet())
+	for _, d := range engine.declarations {
+		if d.symbol == "fixture.F" {
+			d.measure(engine)
+			return Case{Clues: append([]Clue{d.dependencyClue()}, d.dependencyUseClues()...)}
 		}
 	}
-	t.Fatal("missing fixture.F dependency case")
+	t.Fatal("missing fixture.F declaration")
 	return Case{}
 }
 
@@ -90,9 +90,8 @@ func TestDependencyOriginsClassifyEachTupleResult(t *testing.T) {
 
 func TestDependencyOriginsSurviveSnapshotWithPhysicalSupport(t *testing.T) {
 	h := &testHarness{T: t}
-	config := dependencyConfig()
-	config.Counts["dependencies"] = 1
-	report := h.investigate(h.fixture(dependencyUseFixture+`func F(input Input){_,err:=New(input);_=err}`), config)
+	source := strings.Replace(dependencyUseFixture, "package fixture\n", "package fixture\nimport \"database/sql\"\n", 1)
+	report := h.investigate(h.fixture(source+`func F(input Input){db,_:=sql.Open("driver","dsn");_=db.Ping();_,err:=New(input);_=err}`), scopeConfig(dependencySmell))
 	db := h.snapshot(report)
 	values := h.sqlStrings(db, `SELECT cv.value FROM clues q JOIN clue_values cv ON cv.clue_id=q.id
 JOIN declarations d ON d.id=q.declaration_id WHERE d.symbol='fixture.F' AND q.kind='dependency-use-discarded'`)

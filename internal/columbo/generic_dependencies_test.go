@@ -62,19 +62,3 @@ func F(x Plain) {}`, []string{"type:fixture.Plain"}},
 		})
 	}
 }
-
-func TestGenericDependencyThreshold(t *testing.T) {
-	for _, tt := range []struct {
-		name, parameter string
-		fail            bool
-	}{
-		{"five genuine dependencies", "x Box[int], a A, b B, c C, d D", false},
-		{"six genuine dependencies", "x Box[int], y Box[string], a A, b B, c C, d D", true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			h := &testHarness{T: t}
-			dir := h.fixture("package fixture\ntype Box[T any] struct{ Value T }; type A struct{}; type B struct{}; type C struct{}; type D struct{}\nfunc F(" + tt.parameter + ") {}")
-			h.dependencyVerdict(h.investigate(dir, dependencyConfig()), tt.fail)
-		})
-	}
-}

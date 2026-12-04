@@ -468,9 +468,7 @@ func (d *declaration) ordinaryChecks() []metricCheck {
 	if !d.returnsOneLiteral() {
 		checks = append(checks, metricCheck{"long-function", "function-lines", d.lines, d.lineReceipts})
 	}
-	return append(checks,
-		metricCheck{"high-cognitive-complexity", "cognitive-complexity", d.complexity, d.complexityReceipts},
-		metricCheck{"excessive-dependencies", "dependencies", len(d.deps), d.depReceipts})
+	return append(checks, metricCheck{"high-cognitive-complexity", "cognitive-complexity", d.complexity, d.complexityReceipts})
 }
 
 type ordinaryInvestigation struct {
@@ -481,6 +479,9 @@ type ordinaryInvestigation struct {
 func (a *engine) ordinary(d *declaration) error {
 	investigation := &ordinaryInvestigation{a, d}
 	if e := investigation.run(); e != nil {
+		return e
+	}
+	if e := a.excessiveDependencies(d); e != nil {
 		return e
 	}
 	return a.envy(d)
@@ -507,11 +508,7 @@ func (i *ordinaryInvestigation) check(check metricCheck) error {
 	return nil
 }
 func (check metricCheck) explain(c *Case, limit int64) {
-	support := check.receipts
-	if check.kind == "dependencies" {
-		support = scoredDependencyReceipts(check.receipts)
-	}
-	clue := c.metric(check.kind, check.value).compare(limit, ">").supportedBy(support)
+	clue := c.metric(check.kind, check.value).compare(limit, ">").supportedBy(check.receipts)
 	c.Clues = append(c.Clues, clue)
 	appendSources(c, check.receipts)
 }
@@ -520,10 +517,6 @@ func (d *declaration) ordinaryEvidence(c *Case, check metricCheck, limit int64) 
 		check.receipts = d.parameterReceipts()
 	}
 	check.explain(c, limit)
-	if check.smell == "excessive-dependencies" {
-		c.Clues = append(c.Clues, d.dependencyClue())
-		c.Clues = append(c.Clues, d.dependencyUseClues()...)
-	}
 }
 func (d *declaration) parameterReceipts() []Source {
 	receipts := []Source{}

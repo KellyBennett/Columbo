@@ -43,7 +43,6 @@ var collaboratorPool = []collaborator{
 
 const collaboratorVar = "calCollab"
 
-// Doses straddle the dependencies limit: the largest that should stay quiet and the smallest that should fire.
 type addCollaborators struct{}
 
 func (addCollaborators) ID() string           { return "add-collaborators" }
@@ -98,14 +97,13 @@ func (o addCollaborators) Apply(c *harness.Corpus, site harness.Site, dose int) 
 		return harness.Applied{}, err
 	}
 	before := len(c.Baseline.Dependencies[f.symbol])
-	limit := int(threshold(c, "dependencies", 5))
-	kill := before+dose > limit
+	kill := false
 	return harness.Applied{
 		Edit: harness.Edit{f.rel: out},
 		Expectation: harness.Expectation{
 			Touched: []string{f.symbol},
 			Prediction: harness.Prediction{Kill: &kill, Reason: fmt.Sprintf(
-				"%d scored dependencies + %d new collaborators = %d (limit %d)", before, dose, before+dose, limit)},
+				"%d scored dependencies + %d declared collaborators = %d; a count fails no dependency check", before, dose, before+dose)},
 		},
 	}, nil
 }

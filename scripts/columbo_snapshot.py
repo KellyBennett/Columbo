@@ -96,6 +96,9 @@ class Snapshot:
                     WHERE x.case_id=? ORDER BY x.ordinal
                 """, (case_id,))]
 
+    def failure_lines(self, case_id):
+        return [f"failure: {f.ask} {f.path}:{f.line}: {f.quote} Cure: {f.cure}" for f in self.failures(case_id)]
+
     def supporting_evidence(self, case_id):
         return [*self.dependency_uses(case_id), *self.duplicate_fragments(case_id),
                 *self.variant_evidence(case_id), *self.selection_evidence(case_id),

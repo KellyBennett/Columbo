@@ -2,6 +2,7 @@ package fixture
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -36,6 +37,8 @@ func Complex(a, b bool) {
 	}
 }
 func Dependencies(b bytes.Buffer, r strings.Reader, t time.Time, u url.URL, d json.Decoder, re regexp.Regexp, sb strings.Builder, du time.Duration) {
+	db, _ := sql.Open("driver", "dsn")
+	_ = db.Ping()
 }
 
 type Own struct{ N int }

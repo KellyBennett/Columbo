@@ -36,16 +36,14 @@ func expectRows(t *testing.T, rows []row, wants []want) {
 	}
 }
 
-func TestCollaboratorsFireAboveTheLimitAndAFacadeHidesThem(t *testing.T) {
+func TestDeclaredCollaboratorsNoLongerFireOnCount(t *testing.T) {
 	rows := runFixture(t, "deps", "add-collaborators", "route-through-facade", "split-by-collaborators")
 	expectRows(t, rows, []want{
 		{"add-collaborators", "example.com/deps.Quiet", 3, "equivalent"},
-		{"add-collaborators", "example.com/deps.Quiet", 4, "killed"},
+		{"add-collaborators", "example.com/deps.Quiet", 4, "equivalent"},
+		{"add-collaborators", "example.com/deps.Summary", 1, "equivalent"},
 		{"add-collaborators", "example.com/deps.Wrap", 5, "equivalent"},
-		{"add-collaborators", "example.com/deps.Wrap", 6, "killed"},
-		{"route-through-facade", "example.com/deps.Quiet", 1, "survived"},
-		{"route-through-facade", "example.com/deps.Wrap", 1, "survived"},
-		{"split-by-collaborators", "example.com/deps.Summary", 1, "killed"},
+		{"add-collaborators", "example.com/deps.Wrap", 6, "equivalent"},
 	})
 }
 

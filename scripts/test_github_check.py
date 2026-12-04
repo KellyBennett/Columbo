@@ -19,6 +19,8 @@ publisher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publisher)
 
 
+DEPENDENCY_FAILURE = 'failure: Is the collaborator received rather than built? all.go:40: sql.Open("driver", "dsn") Cure: Inject Dependency.'
+
 class ChecksSink:
     def __init__(self, fail_at=None):
         self.calls = []
@@ -141,7 +143,7 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(before, self.snapshot.read_bytes())
         self.assertIn("11 failed, 0 warned, 0 suppressed", summary)
         first = annotations[0]
-        self.assertEqual(("all.go", 13, 25, "failure"),
+        self.assertEqual(("all.go", 14, 26, "failure"),
                          (first["path"], first["start_line"], first["end_line"], first["annotation_level"]))
         self.assertIn("C-b10bccb46b", first["message"])
         self.assertIn("function-lines", first["message"])
@@ -180,10 +182,11 @@ class PublisherTests(unittest.TestCase):
     def test_dependency_origins_are_projected(self):
         annotations, _ = publisher.read_snapshot(self.snapshot, 1)
         finding = next(item for item in annotations if "excessive-dependencies" in item["title"])
-        self.assertIn("dependencies fixture.Dependencies: 8 (limit > 7)", finding["message"])
+        self.assertIn(DEPENDENCY_FAILURE, finding["message"])
+        self.assertNotIn("limit", finding["message"])
         self.assertIn("Dependency origins (lists overlap; each identity counts once)", finding["message"])
         self.assertIn("Declared types:", finding["message"])
-        self.assertIn("Does the caller know details its dependency could own?", finding["message"])
+        self.assertIn("Receive collaborators as parameters or fields that the composition root sets.", finding["message"])
         self.assertNotIn("may coordinate responsibilities with separate ownership", finding["message"])
 
     def test_stored_warn_and_suppression_are_respected(self):
@@ -212,7 +215,7 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(11, len(annotations))
         self.assertIn("11 failed, 0 warned, 0 suppressed", summary)
         finding = next(item for item in annotations if "excessive-dependencies" in item["title"])
-        self.assertIn("dependencies fixture.Dependencies: 8 (limit > 7)", finding["message"])
+        self.assertIn(DEPENDENCY_FAILURE, finding["message"])
         self.assertNotIn("Dependency origins", finding["message"])
 
     def test_coordination_clues_are_projected(self):

@@ -73,7 +73,7 @@ func TestFunctionLiteralVariableMatchesItsFunctionTwin(t *testing.T) {
 	h := &testHarness{T: t}
 	declared := h.investigate(h.fixture(varSubjectImports+"func Handle"+varSubjectSignature+" "+varSubjectBody), varSubjectConfig())
 	literal := h.investigate(h.fixture(varSubjectImports+"var Handle = func"+varSubjectSignature+" "+varSubjectBody), varSubjectConfig())
-	require.ElementsMatch(t, []string{"long-function fixture.Handle", "high-cognitive-complexity fixture.Handle", "excessive-dependencies fixture.Handle"}, smellsOf(declared))
+	require.ElementsMatch(t, []string{"long-function fixture.Handle", "high-cognitive-complexity fixture.Handle"}, smellsOf(declared))
 	require.Equal(t, projectCases(declared), projectCases(literal))
 }
 
