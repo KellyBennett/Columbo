@@ -557,3 +557,23 @@ VALUES ('C-v11',0,'FF-1','Does this function add behavior?','forwarding-call',1,
 	require.Contains(t, string(summary), "forwarding-function")
 	require.Contains(t, string(summary), "return target(input)")
 }
+
+func TestSQLiteRendersPopulatedVersion12Snapshot(t *testing.T) {
+	h := newSQLiteHarness(t)
+	h.writeHistoricalVersion(12)
+	h.mutation(`INSERT INTO files(id,path) VALUES (1,'source.go');
+INSERT INTO declarations(id,file_id,symbol,start_line,end_line,start_offset,end_offset) VALUES (1,1,'fixture.Make',2,3,16,50);
+INSERT INTO cases(id,ordinal,primary_declaration_id,smell,verdict,suppressed,start_line,end_line,why,diagnosis)
+VALUES ('C-v12',0,1,'struct-literal-layout','WARN',0,2,3,'independent field lines','split fields');
+INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,start_offset,end_offset,quote,cure)
+VALUES ('C-v12',0,'SL-1','Does each field have its own line?','literal',1,2,2,16,40,'Pair{A: 1, B: 2}','Put each field on its own line.');`)
+	reader, err := OpenSnapshot(h.path)
+	require.NoError(t, err)
+	defer reader.Close()
+	summary, exitCode, err := RenderSnapshot(reader.Queries(), h.path)
+	require.NoError(t, err)
+	require.Zero(t, exitCode)
+	require.Contains(t, string(summary), "CASE C-v12 fixture.Make source.go:2-3")
+	require.Contains(t, string(summary), "struct-literal-layout")
+	require.Contains(t, string(summary), "Pair{A: 1, B: 2}")
+}

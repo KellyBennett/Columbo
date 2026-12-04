@@ -1,8 +1,11 @@
 package operators_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
-func TestSelectThenUseKillsLaunderingEvadesAndExtractFactoryCures(t *testing.T) {
+func TestSelectThenUseKillsLaunderingEvadesAndFactoryLeavesSwappableParameters(t *testing.T) {
 	rows := runFixture(t, "selection", "select-then-use", "launder-selection-through-role", "extract-factory")
 	got := map[string]map[string]string{}
 	for _, r := range rows {
@@ -14,7 +17,7 @@ func TestSelectThenUseKillsLaunderingEvadesAndExtractFactoryCures(t *testing.T) 
 	want := map[string]map[string]string{
 		"inject": {"example.com/selection.Notify": "killed", "example.com/selection.Alert": "killed"},
 		"evade":  {"example.com/selection.Notify": "survived", "example.com/selection.Alert": "survived"},
-		"cure":   {"example.com/selection.Broadcast": "killed"},
+		"cure":   {"example.com/selection.Broadcast": "conflict"},
 	}
 	for class, bySymbol := range want {
 		for symbol, status := range bySymbol {
@@ -24,6 +27,9 @@ func TestSelectThenUseKillsLaunderingEvadesAndExtractFactoryCures(t *testing.T) 
 		}
 	}
 	for _, r := range rows {
+		if r.Class == "cure" && !strings.Contains(r.Reason, "cleared target but added swappable-parameters@selection.broadcastSelectSender") {
+			t.Errorf("factory cure did not report its same-type helper: %s", r.Reason)
+		}
 		if r.Status == "invalid" {
 			t.Errorf("%s %s invalid: %s", r.Operator, r.Symbol, r.Reason)
 		}

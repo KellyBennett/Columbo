@@ -18,8 +18,10 @@
 [advisory_values] group_id | kind | ordinal | identity | value
 
 [case_declarations] case_id | declaration_id | role
+"C-113f30a244" | 8 | "primary"
 "C-3d6d2adfd3" | 5 | "primary"
 "C-4063b2b57c" | 1 | "primary"
+"C-4118706d73" | 10 | "primary"
 "C-4fb5041cb7" | 6 | "primary"
 "C-5522b4859c" | 9 | "cluster-owner"
 "C-5522b4859c" | 9 | "expansion"
@@ -28,8 +30,11 @@
 "C-5522b4859c" | 10 | "helper"
 "C-5522b4859c" | 11 | "expansion"
 "C-5522b4859c" | 11 | "helper"
+"C-5b05a58f43" | 5 | "primary"
+"C-6ff1db59b8" | 11 | "primary"
 "C-82bc134f4f" | 14 | "evidence"
 "C-82bc134f4f" | 15 | "primary"
+"C-885c8a146f" | 9 | "primary"
 "C-ad03ea5957" | 8 | "primary"
 "C-b06ec7d1d9" | 13 | "primary"
 "C-b10bccb46b" | 7 | "primary"
@@ -41,11 +46,20 @@
 "C-cf8ec1ee12" | 6 | "primary"
 
 [case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure | repeats_file_id | repeats_start_line | repeats_end_line
+"C-113f30a244" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 27 | 27 | 320 | 354 | "a int, b int, c int, d int, e int" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
+"C-4118706d73" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 57 | 57 | 968 | 990 | "a int, b int" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
 "C-4fb5041cb7" | 0 | "LC-1" | "Is the collaborator received rather than built?" | "construction" | 1 | 40 | 40 | 614 | 639 | "sql.Open(\"driver\", \"dsn\")" | "Inject Dependency." | NULL | NULL | NULL
-"C-ad03ea5957" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 27 | 27 | 320 | 354 | "a int, b int, c int, d int, e int" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
+"C-5b05a58f43" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 28 | 28 | 358 | 381 | "a bool, b bool" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
+"C-6ff1db59b8" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 65 | 65 | 1091 | 1113 | "a int, b int" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
+"C-885c8a146f" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 53 | 53 | 912 | 933 | "a int, b int" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
 "C-bd6e66f9ad" | 0 | "PC-3" | "Does this comment say something the code cannot?" | "prose-comment" | 2 | 3 | 3 | 17 | 82 | "// This intentional omission needs an executable regression test." | "Delete it." | NULL | NULL | NULL
 
 [case_guidance] case_id | kind | ordinal | item
+"C-113f30a244" | "avoid" | 0 | "Bundling unrelated values only to remove the warning."
+"C-113f30a244" | "avoid" | 1 | "Renaming parameters or declaring type aliases without making their roles distinct to the compiler."
+"C-113f30a244" | "lead" | 0 | "Introduce Parameter Object when the values form one domain concept, or introduce a distinct named type for each role."
+"C-113f30a244" | "lead" | 1 | "Check whether exchanging the values changes behavior before changing the API."
+"C-113f30a244" | "lead" | 2 | "Keep intentional symmetric or compatibility signatures with a justified swappable-parameters suppression."
 "C-3d6d2adfd3" | "avoid" | 0 | "Moving the same decision tree into trivial helpers solely to hide its score."
 "C-3d6d2adfd3" | "avoid" | 1 | "Turning a switch on a kind into several boolean traits."
 "C-3d6d2adfd3" | "lead" | 0 | "Clarify early exits and simplify nested decisions."
@@ -53,6 +67,11 @@
 "C-4063b2b57c" | "avoid" | 0 | "Renaming or aliasing a collaborator solely to split the access count."
 "C-4063b2b57c" | "lead" | 0 | "Review each qualifying foreign value and its contributing accesses."
 "C-4063b2b57c" | "lead" | 1 | "Consider moving cohesive behavior toward the owner of that data."
+"C-4118706d73" | "avoid" | 0 | "Bundling unrelated values only to remove the warning."
+"C-4118706d73" | "avoid" | 1 | "Renaming parameters or declaring type aliases without making their roles distinct to the compiler."
+"C-4118706d73" | "lead" | 0 | "Introduce Parameter Object when the values form one domain concept, or introduce a distinct named type for each role."
+"C-4118706d73" | "lead" | 1 | "Check whether exchanging the values changes behavior before changing the API."
+"C-4118706d73" | "lead" | 2 | "Keep intentional symmetric or compatibility signatures with a justified swappable-parameters suppression."
 "C-4fb5041cb7" | "avoid" | 0 | "Introducing a facade or moving code solely to hide a dependency."
 "C-4fb5041cb7" | "avoid" | 1 | "Declaring an interface that mirrors every method of the concrete type."
 "C-4fb5041cb7" | "avoid" | 2 | "Moving construction into a helper the unit still calls."
@@ -65,6 +84,16 @@
 "C-5522b4859c" | "avoid" | 2 | "Suppressing the case without documented justification."
 "C-5522b4859c" | "lead" | 0 | "Review the qualifying helpers with their shared inputs and dependencies."
 "C-5522b4859c" | "lead" | 1 | "Establish cohesive boundaries with distinct ownership and collaboration."
+"C-5b05a58f43" | "avoid" | 0 | "Bundling unrelated values only to remove the warning."
+"C-5b05a58f43" | "avoid" | 1 | "Renaming parameters or declaring type aliases without making their roles distinct to the compiler."
+"C-5b05a58f43" | "lead" | 0 | "Introduce Parameter Object when the values form one domain concept, or introduce a distinct named type for each role."
+"C-5b05a58f43" | "lead" | 1 | "Check whether exchanging the values changes behavior before changing the API."
+"C-5b05a58f43" | "lead" | 2 | "Keep intentional symmetric or compatibility signatures with a justified swappable-parameters suppression."
+"C-6ff1db59b8" | "avoid" | 0 | "Bundling unrelated values only to remove the warning."
+"C-6ff1db59b8" | "avoid" | 1 | "Renaming parameters or declaring type aliases without making their roles distinct to the compiler."
+"C-6ff1db59b8" | "lead" | 0 | "Introduce Parameter Object when the values form one domain concept, or introduce a distinct named type for each role."
+"C-6ff1db59b8" | "lead" | 1 | "Check whether exchanging the values changes behavior before changing the API."
+"C-6ff1db59b8" | "lead" | 2 | "Keep intentional symmetric or compatibility signatures with a justified swappable-parameters suppression."
 "C-82bc134f4f" | "avoid" | 0 | "Adding wrapper objects, broad visitor protocols, or no-op methods solely to clear the finding without improving cohesion or reducing coupling."
 "C-82bc134f4f" | "avoid" | 1 | "Moving each decision into a differently named helper while retaining the repeated variant knowledge."
 "C-82bc134f4f" | "avoid" | 2 | "Replacing switches with equivalent if/else chains."
@@ -75,6 +104,11 @@
 "C-82bc134f4f" | "lead" | 2 | "If independent operations inspect the same variants, evaluate a visitor or adapter with one dispatch boundary; keep operation-specific behavior, traversal policy, and results with each operation."
 "C-82bc134f4f" | "lead" | 3 | "If branches merely map variants to data, consider a data-driven representation owned near the variant definition."
 "C-82bc134f4f" | "lead" | 4 | "Move behavior toward the object or role that has the knowledge required to perform it."
+"C-885c8a146f" | "avoid" | 0 | "Bundling unrelated values only to remove the warning."
+"C-885c8a146f" | "avoid" | 1 | "Renaming parameters or declaring type aliases without making their roles distinct to the compiler."
+"C-885c8a146f" | "lead" | 0 | "Introduce Parameter Object when the values form one domain concept, or introduce a distinct named type for each role."
+"C-885c8a146f" | "lead" | 1 | "Check whether exchanging the values changes behavior before changing the API."
+"C-885c8a146f" | "lead" | 2 | "Keep intentional symmetric or compatibility signatures with a justified swappable-parameters suppression."
 "C-ad03ea5957" | "avoid" | 0 | "Bundling unrelated inputs into an opaque bag solely to reduce the count."
 "C-ad03ea5957" | "lead" | 0 | "Examine whether inputs form a cohesive domain object."
 "C-ad03ea5957" | "lead" | 1 | "Separate responsibilities that require different inputs."
@@ -115,177 +149,195 @@
 "C-b06ec7d1d9" | 0 | "SUC-001"
 
 [cases] id | ordinal | primary_declaration_id | smell | verdict | suppressed | start_line | end_line | why | diagnosis
-"C-3d6d2adfd3" | 2 | 5 | "high-cognitive-complexity" | "FAIL" | 0 | 28 | 38 | "Deep or repeated decision structures make behavior harder to follow." | "fixture.Complex exceeds the configured cognitive-complexity limit; its decision structure may need simplification."
-"C-4063b2b57c" | 5 | 1 | "feature-envy" | "FAIL" | 0 | 47 | 49 | "Concentrated access to another value can indicate misplaced behavior." | "fixture.(Own).Envy meets the configured foreign-access and ratio conditions; behavior may belong nearer a qualifying foreign value. Zero own accesses satisfies the ratio condition once the foreign minimum is met."
-"C-4fb5041cb7" | 3 | 6 | "excessive-dependencies" | "FAIL" | 0 | 39 | 42 | "A unit that builds its collaborators, holds a concrete I/O type, or decides inside an adapter is coupled to details its caller should own." | "fixture.Dependencies fails at least one dependency check named in this finding: a collaborator built in place, a concrete I/O type held outside an adapter, or a decision inside an adapter on a value that arrived from outside it."
-"C-5522b4859c" | 7 | 9 | "cosmetic-extraction" | "FAIL" | 0 | 53 | 56 | "Single-use helper sequences can retain the original procedure's coupling while hiding its metrics." | "fixture.Parent has helper clusters meeting the configured overlap conditions, and candidate expansion exceeds a configured metric limit; this may be cosmetic decomposition even if the helper names sound meaningful."
-"C-82bc134f4f" | 10 | 15 | "repeated-variant-decision" | "FAIL" | 0 | 10 | 17 | "Repeated decisions over the same variant domain distribute knowledge of that taxonomy. Adding or changing a variant may require coordinated edits across otherwise unrelated code." | "Multiple decision sites repeatedly distinguish variants of the same typed domain. This may indicate distributed variant knowledge, a missing behavioral role, or a decision that should be centralized."
+"C-113f30a244" | 2 | 8 | "swappable-parameters" | "WARN" | 0 | 27 | 27 | "Parameters of the same type can be passed in the wrong order without a compile error." | "fixture.Parameters has parameters with the same Go type, regardless of the total parameter count."
+"C-3d6d2adfd3" | 3 | 5 | "high-cognitive-complexity" | "FAIL" | 0 | 28 | 38 | "Deep or repeated decision structures make behavior harder to follow." | "fixture.Complex exceeds the configured cognitive-complexity limit; its decision structure may need simplification."
+"C-4063b2b57c" | 7 | 1 | "feature-envy" | "FAIL" | 0 | 47 | 49 | "Concentrated access to another value can indicate misplaced behavior." | "fixture.(Own).Envy meets the configured foreign-access and ratio conditions; behavior may belong nearer a qualifying foreign value. Zero own accesses satisfies the ratio condition once the foreign minimum is met."
+"C-4118706d73" | 11 | 10 | "swappable-parameters" | "WARN" | 0 | 57 | 64 | "Parameters of the same type can be passed in the wrong order without a compile error." | "fixture.stepOne has parameters with the same Go type, regardless of the total parameter count."
+"C-4fb5041cb7" | 5 | 6 | "excessive-dependencies" | "FAIL" | 0 | 39 | 42 | "A unit that builds its collaborators, holds a concrete I/O type, or decides inside an adapter is coupled to details its caller should own." | "fixture.Dependencies fails at least one dependency check named in this finding: a collaborator built in place, a concrete I/O type held outside an adapter, or a decision inside an adapter on a value that arrived from outside it."
+"C-5522b4859c" | 9 | 9 | "cosmetic-extraction" | "FAIL" | 0 | 53 | 56 | "Single-use helper sequences can retain the original procedure's coupling while hiding its metrics." | "fixture.Parent has helper clusters meeting the configured overlap conditions, and candidate expansion exceeds a configured metric limit; this may be cosmetic decomposition even if the helper names sound meaningful."
+"C-5b05a58f43" | 4 | 5 | "swappable-parameters" | "WARN" | 0 | 28 | 38 | "Parameters of the same type can be passed in the wrong order without a compile error." | "fixture.Complex has parameters with the same Go type, regardless of the total parameter count."
+"C-6ff1db59b8" | 12 | 11 | "swappable-parameters" | "WARN" | 0 | 65 | 72 | "Parameters of the same type can be passed in the wrong order without a compile error." | "fixture.stepTwo has parameters with the same Go type, regardless of the total parameter count."
+"C-82bc134f4f" | 15 | 15 | "repeated-variant-decision" | "FAIL" | 0 | 10 | 17 | "Repeated decisions over the same variant domain distribute knowledge of that taxonomy. Adding or changing a variant may require coordinated edits across otherwise unrelated code." | "Multiple decision sites repeatedly distinguish variants of the same typed domain. This may indicate distributed variant knowledge, a missing behavioral role, or a decision that should be centralized."
+"C-885c8a146f" | 10 | 9 | "swappable-parameters" | "WARN" | 0 | 53 | 56 | "Parameters of the same type can be passed in the wrong order without a compile error." | "fixture.Parent has parameters with the same Go type, regardless of the total parameter count."
 "C-ad03ea5957" | 1 | 8 | "long-parameter-list" | "FAIL" | 0 | 27 | 27 | "Many parameters can obscure which inputs belong together." | "fixture.Parameters exceeds the configured parameter limit; its inputs may represent a missing domain concept or mixed responsibilities."
-"C-b06ec7d1d9" | 9 | 13 | "selection-use-coupling" | "FAIL" | 0 | 16 | 27 | "Selecting a concrete implementation and collaborating with the resulting role in the same function couples construction policy to behavioral use. Changes to implementation selection can therefore affect code whose primary job is collaboration." | "fixture.Deliver selects among multiple concrete implementations of the same role and subsequently sends messages to the selected collaborator. This may indicate that implementation selection belongs at a separate construction or factory boundary."
+"C-b06ec7d1d9" | 14 | 13 | "selection-use-coupling" | "FAIL" | 0 | 16 | 27 | "Selecting a concrete implementation and collaborating with the resulting role in the same function couples construction policy to behavioral use. Changes to implementation selection can therefore affect code whose primary job is collaboration." | "fixture.Deliver selects among multiple concrete implementations of the same role and subsequently sends messages to the selected collaborator. This may indicate that implementation selection belongs at a separate construction or factory boundary."
 "C-b10bccb46b" | 0 | 7 | "long-function" | "FAIL" | 0 | 14 | 26 | "Long functions can obscure responsibility boundaries and ownership." | "fixture.LongFunction exceeds the configured source-line limit; this may indicate responsibilities that deserve separate boundaries."
-"C-b79a56258e" | 6 | 2 | "data-clump" | "FAIL" | 0 | 50 | 50 | "Repeated groups of named parameters or struct fields can indicate a missing shared concept." | "The parameter or field multiset anchored at fixture.ClumpA recurs at the configured support and size; it may represent a missing domain object."
-"C-bd6e66f9ad" | 8 | 12 | "prose-comment" | "FAIL" | 0 | 3 | 3 | "A prose comment holds something that belongs elsewhere: provenance in the commit message, a rule in a type, name, guard or test, and narration nowhere, because the code already says it." | "The file contains prose comments prohibited by policy; recognized machine directives are exempt. Each comment is listed with its kind and cure. This proves a policy violation, not that the documented intent is unimportant."
-"C-cf8ec1ee12" | 4 | 6 | "long-parameter-list" | "FAIL" | 0 | 39 | 42 | "Many parameters can obscure which inputs belong together." | "fixture.Dependencies exceeds the configured parameter limit; its inputs may represent a missing domain concept or mixed responsibilities."
+"C-b79a56258e" | 8 | 2 | "data-clump" | "FAIL" | 0 | 50 | 50 | "Repeated groups of named parameters or struct fields can indicate a missing shared concept." | "The parameter or field multiset anchored at fixture.ClumpA recurs at the configured support and size; it may represent a missing domain object."
+"C-bd6e66f9ad" | 13 | 12 | "prose-comment" | "FAIL" | 0 | 3 | 3 | "A prose comment holds something that belongs elsewhere: provenance in the commit message, a rule in a type, name, guard or test, and narration nowhere, because the code already says it." | "The file contains prose comments prohibited by policy; recognized machine directives are exempt. Each comment is listed with its kind and cure. This proves a policy violation, not that the documented intent is unimportant."
+"C-cf8ec1ee12" | 6 | 6 | "long-parameter-list" | "FAIL" | 0 | 39 | 42 | "Many parameters can obscure which inputs belong together." | "fixture.Dependencies exceeds the configured parameter limit; its inputs may represent a missing domain concept or mixed responsibilities."
 
 [clue_receipts] case_id | clue_id | receipt_id
-"C-3d6d2adfd3" | 3 | 20
-"C-3d6d2adfd3" | 3 | 21
-"C-3d6d2adfd3" | 3 | 22
-"C-3d6d2adfd3" | 3 | 23
-"C-4063b2b57c" | 10 | 58
-"C-4063b2b57c" | 10 | 59
-"C-4063b2b57c" | 10 | 60
-"C-4063b2b57c" | 10 | 61
-"C-4063b2b57c" | 10 | 62
-"C-4063b2b57c" | 10 | 63
-"C-4063b2b57c" | 11 | 58
-"C-4063b2b57c" | 11 | 59
-"C-4063b2b57c" | 11 | 60
-"C-4063b2b57c" | 11 | 61
-"C-4063b2b57c" | 11 | 62
-"C-4063b2b57c" | 11 | 63
-"C-4fb5041cb7" | 4 | 24
-"C-4fb5041cb7" | 4 | 26
-"C-4fb5041cb7" | 4 | 28
-"C-4fb5041cb7" | 4 | 30
-"C-4fb5041cb7" | 4 | 32
-"C-4fb5041cb7" | 4 | 34
-"C-4fb5041cb7" | 4 | 36
-"C-4fb5041cb7" | 4 | 38
-"C-4fb5041cb7" | 4 | 41
-"C-4fb5041cb7" | 4 | 44
-"C-4fb5041cb7" | 5 | 41
-"C-4fb5041cb7" | 6 | 24
-"C-4fb5041cb7" | 6 | 26
-"C-4fb5041cb7" | 6 | 28
-"C-4fb5041cb7" | 6 | 30
-"C-4fb5041cb7" | 6 | 32
-"C-4fb5041cb7" | 6 | 34
-"C-4fb5041cb7" | 6 | 36
-"C-4fb5041cb7" | 6 | 38
-"C-4fb5041cb7" | 7 | 44
+"C-113f30a244" | 3 | 20
+"C-113f30a244" | 3 | 21
+"C-113f30a244" | 3 | 22
+"C-113f30a244" | 3 | 23
+"C-113f30a244" | 3 | 24
+"C-3d6d2adfd3" | 4 | 26
+"C-3d6d2adfd3" | 4 | 27
+"C-3d6d2adfd3" | 4 | 28
+"C-3d6d2adfd3" | 4 | 29
+"C-4063b2b57c" | 12 | 67
+"C-4063b2b57c" | 12 | 68
+"C-4063b2b57c" | 12 | 69
+"C-4063b2b57c" | 12 | 70
+"C-4063b2b57c" | 12 | 71
+"C-4063b2b57c" | 12 | 72
+"C-4063b2b57c" | 13 | 67
+"C-4063b2b57c" | 13 | 68
+"C-4063b2b57c" | 13 | 69
+"C-4063b2b57c" | 13 | 70
+"C-4063b2b57c" | 13 | 71
+"C-4063b2b57c" | 13 | 72
+"C-4118706d73" | 34 | 147
+"C-4118706d73" | 34 | 148
+"C-4fb5041cb7" | 6 | 33
+"C-4fb5041cb7" | 6 | 35
+"C-4fb5041cb7" | 6 | 37
+"C-4fb5041cb7" | 6 | 39
+"C-4fb5041cb7" | 6 | 41
+"C-4fb5041cb7" | 6 | 43
+"C-4fb5041cb7" | 6 | 45
+"C-4fb5041cb7" | 6 | 47
+"C-4fb5041cb7" | 6 | 50
+"C-4fb5041cb7" | 6 | 53
+"C-4fb5041cb7" | 7 | 50
+"C-4fb5041cb7" | 8 | 33
+"C-4fb5041cb7" | 8 | 35
+"C-4fb5041cb7" | 8 | 37
+"C-4fb5041cb7" | 8 | 39
 "C-4fb5041cb7" | 8 | 41
-"C-5522b4859c" | 17 | 85
-"C-5522b4859c" | 17 | 89
-"C-5522b4859c" | 17 | 93
-"C-5522b4859c" | 17 | 97
-"C-5522b4859c" | 17 | 101
-"C-5522b4859c" | 17 | 105
-"C-5522b4859c" | 17 | 109
-"C-5522b4859c" | 17 | 110
-"C-5522b4859c" | 17 | 114
-"C-5522b4859c" | 17 | 118
-"C-5522b4859c" | 17 | 122
-"C-5522b4859c" | 17 | 126
-"C-5522b4859c" | 17 | 130
-"C-5522b4859c" | 17 | 134
-"C-5522b4859c" | 18 | 85
-"C-5522b4859c" | 18 | 89
-"C-5522b4859c" | 18 | 93
-"C-5522b4859c" | 18 | 97
-"C-5522b4859c" | 18 | 101
-"C-5522b4859c" | 18 | 105
-"C-5522b4859c" | 18 | 109
-"C-5522b4859c" | 18 | 110
-"C-5522b4859c" | 18 | 114
-"C-5522b4859c" | 18 | 118
-"C-5522b4859c" | 18 | 122
-"C-5522b4859c" | 18 | 126
-"C-5522b4859c" | 18 | 130
-"C-5522b4859c" | 18 | 134
-"C-5522b4859c" | 19 | 89
-"C-5522b4859c" | 19 | 93
-"C-5522b4859c" | 19 | 97
-"C-5522b4859c" | 19 | 101
-"C-5522b4859c" | 19 | 105
-"C-5522b4859c" | 19 | 109
+"C-4fb5041cb7" | 8 | 43
+"C-4fb5041cb7" | 8 | 45
+"C-4fb5041cb7" | 8 | 47
+"C-4fb5041cb7" | 9 | 53
+"C-4fb5041cb7" | 10 | 50
+"C-5522b4859c" | 19 | 94
+"C-5522b4859c" | 19 | 98
+"C-5522b4859c" | 19 | 102
+"C-5522b4859c" | 19 | 106
+"C-5522b4859c" | 19 | 110
+"C-5522b4859c" | 19 | 114
+"C-5522b4859c" | 19 | 118
+"C-5522b4859c" | 19 | 119
+"C-5522b4859c" | 19 | 123
+"C-5522b4859c" | 19 | 127
+"C-5522b4859c" | 19 | 131
+"C-5522b4859c" | 19 | 135
+"C-5522b4859c" | 19 | 139
+"C-5522b4859c" | 19 | 143
+"C-5522b4859c" | 20 | 94
+"C-5522b4859c" | 20 | 98
+"C-5522b4859c" | 20 | 102
+"C-5522b4859c" | 20 | 106
+"C-5522b4859c" | 20 | 110
 "C-5522b4859c" | 20 | 114
 "C-5522b4859c" | 20 | 118
-"C-5522b4859c" | 20 | 122
-"C-5522b4859c" | 20 | 126
-"C-5522b4859c" | 20 | 130
-"C-5522b4859c" | 20 | 134
-"C-5522b4859c" | 22 | 86
-"C-5522b4859c" | 22 | 90
-"C-5522b4859c" | 22 | 94
-"C-5522b4859c" | 22 | 98
-"C-5522b4859c" | 22 | 102
-"C-5522b4859c" | 22 | 106
-"C-5522b4859c" | 22 | 111
-"C-5522b4859c" | 22 | 115
-"C-5522b4859c" | 22 | 119
+"C-5522b4859c" | 20 | 119
+"C-5522b4859c" | 20 | 123
+"C-5522b4859c" | 20 | 127
+"C-5522b4859c" | 20 | 131
+"C-5522b4859c" | 20 | 135
+"C-5522b4859c" | 20 | 139
+"C-5522b4859c" | 20 | 143
+"C-5522b4859c" | 21 | 98
+"C-5522b4859c" | 21 | 102
+"C-5522b4859c" | 21 | 106
+"C-5522b4859c" | 21 | 110
+"C-5522b4859c" | 21 | 114
+"C-5522b4859c" | 21 | 118
 "C-5522b4859c" | 22 | 123
 "C-5522b4859c" | 22 | 127
 "C-5522b4859c" | 22 | 131
-"C-5522b4859c" | 23 | 78
-"C-5522b4859c" | 23 | 79
-"C-5522b4859c" | 23 | 80
-"C-5522b4859c" | 24 | 82
-"C-5522b4859c" | 24 | 83
-"C-5522b4859c" | 24 | 84
-"C-5522b4859c" | 25 | 77
-"C-5522b4859c" | 25 | 81
-"C-5522b4859c" | 26 | 78
-"C-5522b4859c" | 26 | 82
-"C-5522b4859c" | 26 | 85
-"C-5522b4859c" | 26 | 110
-"C-5522b4859c" | 27 | 76
-"C-5522b4859c" | 27 | 78
-"C-5522b4859c" | 27 | 79
-"C-5522b4859c" | 27 | 80
-"C-5522b4859c" | 27 | 82
-"C-5522b4859c" | 27 | 83
-"C-5522b4859c" | 27 | 84
-"C-5522b4859c" | 28 | 76
-"C-5522b4859c" | 28 | 78
-"C-5522b4859c" | 28 | 79
-"C-5522b4859c" | 28 | 80
-"C-5522b4859c" | 29 | 76
-"C-5522b4859c" | 29 | 82
-"C-5522b4859c" | 29 | 83
-"C-5522b4859c" | 29 | 84
-"C-5522b4859c" | 30 | 76
-"C-82bc134f4f" | 39 | 151
-"C-82bc134f4f" | 39 | 155
-"C-82bc134f4f" | 40 | 151
-"C-82bc134f4f" | 40 | 155
-"C-82bc134f4f" | 41 | 151
-"C-82bc134f4f" | 41 | 155
-"C-82bc134f4f" | 42 | 151
-"C-82bc134f4f" | 43 | 155
-"C-82bc134f4f" | 44 | 153
-"C-82bc134f4f" | 44 | 156
-"C-82bc134f4f" | 45 | 152
-"C-82bc134f4f" | 45 | 154
+"C-5522b4859c" | 22 | 135
+"C-5522b4859c" | 22 | 139
+"C-5522b4859c" | 22 | 143
+"C-5522b4859c" | 24 | 95
+"C-5522b4859c" | 24 | 99
+"C-5522b4859c" | 24 | 103
+"C-5522b4859c" | 24 | 107
+"C-5522b4859c" | 24 | 111
+"C-5522b4859c" | 24 | 115
+"C-5522b4859c" | 24 | 120
+"C-5522b4859c" | 24 | 124
+"C-5522b4859c" | 24 | 128
+"C-5522b4859c" | 24 | 132
+"C-5522b4859c" | 24 | 136
+"C-5522b4859c" | 24 | 140
+"C-5522b4859c" | 25 | 87
+"C-5522b4859c" | 25 | 88
+"C-5522b4859c" | 25 | 89
+"C-5522b4859c" | 26 | 91
+"C-5522b4859c" | 26 | 92
+"C-5522b4859c" | 26 | 93
+"C-5522b4859c" | 27 | 86
+"C-5522b4859c" | 27 | 90
+"C-5522b4859c" | 28 | 87
+"C-5522b4859c" | 28 | 91
+"C-5522b4859c" | 28 | 94
+"C-5522b4859c" | 28 | 119
+"C-5522b4859c" | 29 | 85
+"C-5522b4859c" | 29 | 87
+"C-5522b4859c" | 29 | 88
+"C-5522b4859c" | 29 | 89
+"C-5522b4859c" | 29 | 91
+"C-5522b4859c" | 29 | 92
+"C-5522b4859c" | 29 | 93
+"C-5522b4859c" | 30 | 85
+"C-5522b4859c" | 30 | 87
+"C-5522b4859c" | 30 | 88
+"C-5522b4859c" | 30 | 89
+"C-5522b4859c" | 31 | 85
+"C-5522b4859c" | 31 | 91
+"C-5522b4859c" | 31 | 92
+"C-5522b4859c" | 31 | 93
+"C-5522b4859c" | 32 | 85
+"C-5b05a58f43" | 5 | 30
+"C-5b05a58f43" | 5 | 31
+"C-6ff1db59b8" | 35 | 150
+"C-6ff1db59b8" | 35 | 151
+"C-82bc134f4f" | 44 | 169
+"C-82bc134f4f" | 44 | 173
+"C-82bc134f4f" | 45 | 169
+"C-82bc134f4f" | 45 | 173
+"C-82bc134f4f" | 46 | 169
+"C-82bc134f4f" | 46 | 173
+"C-82bc134f4f" | 47 | 169
+"C-82bc134f4f" | 48 | 173
+"C-82bc134f4f" | 49 | 171
+"C-82bc134f4f" | 49 | 174
+"C-82bc134f4f" | 50 | 170
+"C-82bc134f4f" | 50 | 172
+"C-885c8a146f" | 33 | 144
+"C-885c8a146f" | 33 | 145
 "C-ad03ea5957" | 2 | 14
 "C-ad03ea5957" | 2 | 15
 "C-ad03ea5957" | 2 | 16
 "C-ad03ea5957" | 2 | 17
 "C-ad03ea5957" | 2 | 18
-"C-b06ec7d1d9" | 32 | 137
-"C-b06ec7d1d9" | 32 | 139
-"C-b06ec7d1d9" | 32 | 141
-"C-b06ec7d1d9" | 32 | 145
-"C-b06ec7d1d9" | 32 | 146
-"C-b06ec7d1d9" | 32 | 148
-"C-b06ec7d1d9" | 32 | 149
-"C-b06ec7d1d9" | 33 | 138
-"C-b06ec7d1d9" | 33 | 140
-"C-b06ec7d1d9" | 33 | 142
-"C-b06ec7d1d9" | 33 | 143
-"C-b06ec7d1d9" | 33 | 144
-"C-b06ec7d1d9" | 33 | 147
-"C-b06ec7d1d9" | 33 | 150
-"C-b06ec7d1d9" | 34 | 140
-"C-b06ec7d1d9" | 34 | 142
-"C-b06ec7d1d9" | 35 | 143
-"C-b06ec7d1d9" | 35 | 144
-"C-b06ec7d1d9" | 35 | 147
-"C-b06ec7d1d9" | 35 | 150
-"C-b06ec7d1d9" | 36 | 138
-"C-b06ec7d1d9" | 37 | 147
-"C-b06ec7d1d9" | 37 | 150
-"C-b06ec7d1d9" | 38 | 138
+"C-b06ec7d1d9" | 37 | 155
+"C-b06ec7d1d9" | 37 | 157
+"C-b06ec7d1d9" | 37 | 159
+"C-b06ec7d1d9" | 37 | 163
+"C-b06ec7d1d9" | 37 | 164
+"C-b06ec7d1d9" | 37 | 166
+"C-b06ec7d1d9" | 37 | 167
+"C-b06ec7d1d9" | 38 | 156
+"C-b06ec7d1d9" | 38 | 158
+"C-b06ec7d1d9" | 38 | 160
+"C-b06ec7d1d9" | 38 | 161
+"C-b06ec7d1d9" | 38 | 162
+"C-b06ec7d1d9" | 38 | 165
+"C-b06ec7d1d9" | 38 | 168
+"C-b06ec7d1d9" | 39 | 158
+"C-b06ec7d1d9" | 39 | 160
+"C-b06ec7d1d9" | 40 | 161
+"C-b06ec7d1d9" | 40 | 162
+"C-b06ec7d1d9" | 40 | 165
+"C-b06ec7d1d9" | 40 | 168
+"C-b06ec7d1d9" | 41 | 156
+"C-b06ec7d1d9" | 42 | 165
+"C-b06ec7d1d9" | 42 | 168
+"C-b06ec7d1d9" | 43 | 156
 "C-b10bccb46b" | 1 | 2
 "C-b10bccb46b" | 1 | 3
 "C-b10bccb46b" | 1 | 4
@@ -297,129 +349,134 @@
 "C-b10bccb46b" | 1 | 10
 "C-b10bccb46b" | 1 | 11
 "C-b10bccb46b" | 1 | 12
-"C-b79a56258e" | 13 | 64
-"C-b79a56258e" | 13 | 68
-"C-b79a56258e" | 13 | 72
-"C-b79a56258e" | 14 | 65
-"C-b79a56258e" | 14 | 66
-"C-b79a56258e" | 14 | 67
-"C-b79a56258e" | 14 | 69
-"C-b79a56258e" | 14 | 70
-"C-b79a56258e" | 14 | 71
-"C-b79a56258e" | 14 | 73
-"C-b79a56258e" | 14 | 74
-"C-b79a56258e" | 14 | 75
-"C-b79a56258e" | 15 | 65
-"C-b79a56258e" | 15 | 66
-"C-b79a56258e" | 15 | 67
-"C-b79a56258e" | 15 | 69
-"C-b79a56258e" | 15 | 70
-"C-b79a56258e" | 15 | 71
 "C-b79a56258e" | 15 | 73
-"C-b79a56258e" | 15 | 74
-"C-b79a56258e" | 15 | 75
-"C-bd6e66f9ad" | 31 | 135
-"C-cf8ec1ee12" | 9 | 48
-"C-cf8ec1ee12" | 9 | 49
-"C-cf8ec1ee12" | 9 | 50
-"C-cf8ec1ee12" | 9 | 51
-"C-cf8ec1ee12" | 9 | 52
-"C-cf8ec1ee12" | 9 | 53
-"C-cf8ec1ee12" | 9 | 54
-"C-cf8ec1ee12" | 9 | 55
+"C-b79a56258e" | 15 | 77
+"C-b79a56258e" | 15 | 81
+"C-b79a56258e" | 16 | 74
+"C-b79a56258e" | 16 | 75
+"C-b79a56258e" | 16 | 76
+"C-b79a56258e" | 16 | 78
+"C-b79a56258e" | 16 | 79
+"C-b79a56258e" | 16 | 80
+"C-b79a56258e" | 16 | 82
+"C-b79a56258e" | 16 | 83
+"C-b79a56258e" | 16 | 84
+"C-b79a56258e" | 17 | 74
+"C-b79a56258e" | 17 | 75
+"C-b79a56258e" | 17 | 76
+"C-b79a56258e" | 17 | 78
+"C-b79a56258e" | 17 | 79
+"C-b79a56258e" | 17 | 80
+"C-b79a56258e" | 17 | 82
+"C-b79a56258e" | 17 | 83
+"C-b79a56258e" | 17 | 84
+"C-bd6e66f9ad" | 36 | 153
+"C-cf8ec1ee12" | 11 | 57
+"C-cf8ec1ee12" | 11 | 58
+"C-cf8ec1ee12" | 11 | 59
+"C-cf8ec1ee12" | 11 | 60
+"C-cf8ec1ee12" | 11 | 61
+"C-cf8ec1ee12" | 11 | 62
+"C-cf8ec1ee12" | 11 | 63
+"C-cf8ec1ee12" | 11 | 64
 
 [clue_values] clue_id | ordinal | value
-4 | 0 | "type:bytes.Buffer"
-4 | 1 | "type:database/sql.DB"
-4 | 2 | "type:encoding/json.Decoder"
-4 | 3 | "type:net/url.URL"
-4 | 4 | "type:regexp.Regexp"
-4 | 5 | "type:strings.Builder"
-4 | 6 | "type:strings.Reader"
-4 | 7 | "type:time.Duration"
-4 | 8 | "type:time.Time"
-5 | 0 | "type:database/sql.DB"
 6 | 0 | "type:bytes.Buffer"
-6 | 1 | "type:encoding/json.Decoder"
-6 | 2 | "type:net/url.URL"
-6 | 3 | "type:regexp.Regexp"
-6 | 4 | "type:strings.Builder"
-6 | 5 | "type:strings.Reader"
-6 | 6 | "type:time.Duration"
-6 | 7 | "type:time.Time"
+6 | 1 | "type:database/sql.DB"
+6 | 2 | "type:encoding/json.Decoder"
+6 | 3 | "type:net/url.URL"
+6 | 4 | "type:regexp.Regexp"
+6 | 5 | "type:strings.Builder"
+6 | 6 | "type:strings.Reader"
+6 | 7 | "type:time.Duration"
+6 | 8 | "type:time.Time"
 7 | 0 | "type:database/sql.DB"
-8 | 0 | "type:database/sql.DB"
-14 | 0 | "a int"
-14 | 1 | "b string"
-14 | 2 | "c bool"
-19 | 0 | "package:fmt"
-20 | 0 | "package:fmt"
-23 | 0 | "fixture.Parent:a@924"
-23 | 1 | "fixture.Parent:b@927"
-24 | 0 | "fixture.Parent:a@924"
-24 | 1 | "fixture.Parent:b@927"
-30 | 0 | "fixture.Parent:a@924"
-30 | 1 | "fixture.Parent:b@927"
-32 | 0 | "Close() error"
-32 | 1 | "Send(string) error"
-34 | 0 | "fixture.Email"
-34 | 1 | "fixture.SMS"
-35 | 0 | "Close() error"
-35 | 1 | "Send(string) error"
-36 | 0 | "fixture.Sender"
-40 | 0 | "value:fixture.SourceKind=\"reuters\""
-40 | 1 | "value:fixture.SourceKind=\"rss\""
-42 | 0 | "value:fixture.SourceKind=\"reuters\""
-42 | 1 | "value:fixture.SourceKind=\"rss\""
-43 | 0 | "value:fixture.SourceKind=\"reuters\""
-43 | 1 | "value:fixture.SourceKind=\"rss\""
+8 | 0 | "type:bytes.Buffer"
+8 | 1 | "type:encoding/json.Decoder"
+8 | 2 | "type:net/url.URL"
+8 | 3 | "type:regexp.Regexp"
+8 | 4 | "type:strings.Builder"
+8 | 5 | "type:strings.Reader"
+8 | 6 | "type:time.Duration"
+8 | 7 | "type:time.Time"
+9 | 0 | "type:database/sql.DB"
+10 | 0 | "type:database/sql.DB"
+16 | 0 | "a int"
+16 | 1 | "b string"
+16 | 2 | "c bool"
+21 | 0 | "package:fmt"
+22 | 0 | "package:fmt"
+25 | 0 | "fixture.Parent:a@924"
+25 | 1 | "fixture.Parent:b@927"
+26 | 0 | "fixture.Parent:a@924"
+26 | 1 | "fixture.Parent:b@927"
+32 | 0 | "fixture.Parent:a@924"
+32 | 1 | "fixture.Parent:b@927"
+37 | 0 | "Close() error"
+37 | 1 | "Send(string) error"
+39 | 0 | "fixture.Email"
+39 | 1 | "fixture.SMS"
+40 | 0 | "Close() error"
+40 | 1 | "Send(string) error"
+41 | 0 | "fixture.Sender"
+45 | 0 | "value:fixture.SourceKind=\"reuters\""
+45 | 1 | "value:fixture.SourceKind=\"rss\""
+47 | 0 | "value:fixture.SourceKind=\"reuters\""
+47 | 1 | "value:fixture.SourceKind=\"rss\""
+48 | 0 | "value:fixture.SourceKind=\"reuters\""
+48 | 1 | "value:fixture.SourceKind=\"rss\""
 
 [clues] id | case_id | ordinal | kind | subject | value_type | numeric_value | limit_type | limit_value | operator | declaration_id | cluster_id | member_id | pair_left_member_id | pair_right_member_id
 1 | "C-b10bccb46b" | 0 | "function-lines" | "fixture.LongFunction" | "integer" | 11 | "integer" | 10 | ">" | 7 | NULL | NULL | NULL | NULL
 2 | "C-ad03ea5957" | 0 | "parameters" | "fixture.Parameters" | "integer" | 5 | "integer" | 4 | ">" | 8 | NULL | NULL | NULL | NULL
-3 | "C-3d6d2adfd3" | 0 | "cognitive-complexity" | "fixture.Complex" | "integer" | 10 | "integer" | 7 | ">" | 5 | NULL | NULL | NULL | NULL
-4 | "C-4fb5041cb7" | 0 | "dependency-set" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
-5 | "C-4fb5041cb7" | 1 | "dependency-use-consumed" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
-6 | "C-4fb5041cb7" | 2 | "dependency-use-declared" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
-7 | "C-4fb5041cb7" | 3 | "dependency-use-receiver" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
-8 | "C-4fb5041cb7" | 4 | "dependency-use-signature" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
-9 | "C-cf8ec1ee12" | 0 | "parameters" | "fixture.Dependencies" | "integer" | 8 | "integer" | 4 | ">" | 6 | NULL | NULL | NULL | NULL
-10 | "C-4063b2b57c" | 0 | "foreign-accesses" | "fixture.(Own).Envy:f@731" | "integer" | 6 | "integer" | 6 | ">=" | 1 | NULL | NULL | NULL | NULL
-11 | "C-4063b2b57c" | 1 | "foreign-own-ratio" | "fixture.(Own).Envy:f@731" | "integer" | 0 | NULL | NULL | NULL | 1 | NULL | NULL | NULL | NULL
-12 | "C-4063b2b57c" | 2 | "own-accesses" | "fixture.(Own).Envy" | "integer" | 0 | NULL | NULL | NULL | 1 | NULL | NULL | NULL | NULL
-13 | "C-b79a56258e" | 0 | "clump-occurrences" | "fixture.ClumpA" | "integer" | 3 | "integer" | 3 | ">=" | 2 | NULL | NULL | NULL | NULL
-14 | "C-b79a56258e" | 1 | "clump-parameters" | "fixture.ClumpA" | "list" | NULL | NULL | NULL | NULL | 2 | NULL | NULL | NULL | NULL
-15 | "C-b79a56258e" | 2 | "clump-size" | "fixture.ClumpA" | "integer" | 3 | "integer" | 3 | ">=" | 2 | NULL | NULL | NULL | NULL
-16 | "C-5522b4859c" | 0 | "cognitive-complexity" | "fixture.Parent" | "integer" | 0 | NULL | NULL | NULL | 9 | NULL | NULL | NULL | NULL
-17 | "C-5522b4859c" | 1 | "dependency-overlap" | "all.go:937:[\"fixture.stepOne\",\"fixture.stepTwo\"]" | "real" | 1 | NULL | NULL | NULL | 9 | 1 | NULL | 1 | 2
-18 | "C-5522b4859c" | 2 | "dependency-overlap" | "all.go:937:mean" | "real" | 1 | "real" | 0.5 | ">=" | 9 | 1 | NULL | NULL | NULL
-19 | "C-5522b4859c" | 3 | "dependency-set" | "fixture.stepOne" | "list" | NULL | NULL | NULL | NULL | 10 | NULL | NULL | NULL | NULL
-20 | "C-5522b4859c" | 4 | "dependency-set" | "fixture.stepTwo" | "list" | NULL | NULL | NULL | NULL | 11 | NULL | NULL | NULL | NULL
-21 | "C-5522b4859c" | 5 | "expanded-complexity" | "fixture.Parent" | "integer" | 0 | NULL | NULL | NULL | 9 | NULL | NULL | NULL | NULL
-22 | "C-5522b4859c" | 6 | "expanded-lines" | "fixture.Parent" | "integer" | 12 | "integer" | 10 | ">" | 9 | NULL | NULL | NULL | NULL
-23 | "C-5522b4859c" | 7 | "forwarded-input-set" | "all.go:937:member:fixture.stepOne" | "list" | NULL | NULL | NULL | NULL | 9 | 1 | 1 | NULL | NULL
-24 | "C-5522b4859c" | 8 | "forwarded-input-set" | "all.go:937:member:fixture.stepTwo" | "list" | NULL | NULL | NULL | NULL | 9 | 1 | 2 | NULL | NULL
-25 | "C-5522b4859c" | 9 | "function-lines" | "fixture.Parent" | "integer" | 2 | NULL | NULL | NULL | 9 | NULL | NULL | NULL | NULL
-26 | "C-5522b4859c" | 10 | "helper-count" | "all.go:937" | "integer" | 2 | "integer" | 2 | ">=" | 9 | 1 | NULL | NULL | NULL
-27 | "C-5522b4859c" | 11 | "parameter-overlap" | "all.go:937:mean" | "real" | 1 | "real" | 0.75 | ">=" | 9 | 1 | NULL | NULL | NULL
-28 | "C-5522b4859c" | 12 | "parameter-overlap" | "all.go:937:member:fixture.stepOne" | "real" | 1 | NULL | NULL | NULL | 9 | 1 | 1 | NULL | NULL
-29 | "C-5522b4859c" | 13 | "parameter-overlap" | "all.go:937:member:fixture.stepTwo" | "real" | 1 | NULL | NULL | NULL | 9 | 1 | 2 | NULL | NULL
-30 | "C-5522b4859c" | 14 | "parent-input-set" | "all.go:937" | "list" | NULL | NULL | NULL | NULL | 9 | 1 | NULL | NULL | NULL
-31 | "C-bd6e66f9ad" | 0 | "prose-comments" | "fixture.<package-clause>" | "integer" | 1 | "integer" | 0 | ">" | 12 | NULL | NULL | NULL | NULL
-32 | "C-b06ec7d1d9" | 0 | "common-role" | "R-1472e00c1939847046a7e92bce14a195bb5f711750e4a1fd806bf29b693130e2" | "list" | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
-33 | "C-b06ec7d1d9" | 1 | "selected-implementation-count" | "selection.go:358" | "integer" | 2 | "integer" | 2 | ">=" | 13 | NULL | NULL | NULL | NULL
-34 | "C-b06ec7d1d9" | 2 | "selected-implementation-set" | "selection.go:358" | "list" | NULL | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
-35 | "C-b06ec7d1d9" | 3 | "selected-message-set" | "selection.go:358" | "list" | NULL | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
-36 | "C-b06ec7d1d9" | 4 | "selected-role" | "fixture.Deliver" | "list" | NULL | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
-37 | "C-b06ec7d1d9" | 5 | "selected-use-count" | "selection.go:358" | "integer" | 2 | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
-38 | "C-b06ec7d1d9" | 6 | "selection-use-sites" | "fixture.Deliver:fixture.Sender" | "integer" | 1 | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
-39 | "C-82bc134f4f" | 0 | "repeated-variant-count" | "value:fixture.SourceKind" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
-40 | "C-82bc134f4f" | 1 | "repeated-variant-set" | "value:fixture.SourceKind" | "list" | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
-41 | "C-82bc134f4f" | 2 | "variant-decision-sites" | "value:fixture.SourceKind" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
-42 | "C-82bc134f4f" | 3 | "variant-set" | "variants.go:143" | "list" | NULL | NULL | NULL | NULL | 15 | NULL | NULL | NULL | NULL
-43 | "C-82bc134f4f" | 4 | "variant-set" | "variants.go:269" | "list" | NULL | NULL | NULL | NULL | 14 | NULL | NULL | NULL | NULL
-44 | "C-82bc134f4f" | 5 | "variant-support" | "value:fixture.SourceKind=\"reuters\"" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
-45 | "C-82bc134f4f" | 6 | "variant-support" | "value:fixture.SourceKind=\"rss\"" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
+3 | "C-113f30a244" | 0 | "swappable-parameter-pairs" | "fixture.Parameters" | "integer" | 10 | "integer" | 0 | ">" | 8 | NULL | NULL | NULL | NULL
+4 | "C-3d6d2adfd3" | 0 | "cognitive-complexity" | "fixture.Complex" | "integer" | 10 | "integer" | 7 | ">" | 5 | NULL | NULL | NULL | NULL
+5 | "C-5b05a58f43" | 0 | "swappable-parameter-pairs" | "fixture.Complex" | "integer" | 1 | "integer" | 0 | ">" | 5 | NULL | NULL | NULL | NULL
+6 | "C-4fb5041cb7" | 0 | "dependency-set" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
+7 | "C-4fb5041cb7" | 1 | "dependency-use-consumed" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
+8 | "C-4fb5041cb7" | 2 | "dependency-use-declared" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
+9 | "C-4fb5041cb7" | 3 | "dependency-use-receiver" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
+10 | "C-4fb5041cb7" | 4 | "dependency-use-signature" | "fixture.Dependencies" | "list" | NULL | NULL | NULL | NULL | 6 | NULL | NULL | NULL | NULL
+11 | "C-cf8ec1ee12" | 0 | "parameters" | "fixture.Dependencies" | "integer" | 8 | "integer" | 4 | ">" | 6 | NULL | NULL | NULL | NULL
+12 | "C-4063b2b57c" | 0 | "foreign-accesses" | "fixture.(Own).Envy:f@731" | "integer" | 6 | "integer" | 6 | ">=" | 1 | NULL | NULL | NULL | NULL
+13 | "C-4063b2b57c" | 1 | "foreign-own-ratio" | "fixture.(Own).Envy:f@731" | "integer" | 0 | NULL | NULL | NULL | 1 | NULL | NULL | NULL | NULL
+14 | "C-4063b2b57c" | 2 | "own-accesses" | "fixture.(Own).Envy" | "integer" | 0 | NULL | NULL | NULL | 1 | NULL | NULL | NULL | NULL
+15 | "C-b79a56258e" | 0 | "clump-occurrences" | "fixture.ClumpA" | "integer" | 3 | "integer" | 3 | ">=" | 2 | NULL | NULL | NULL | NULL
+16 | "C-b79a56258e" | 1 | "clump-parameters" | "fixture.ClumpA" | "list" | NULL | NULL | NULL | NULL | 2 | NULL | NULL | NULL | NULL
+17 | "C-b79a56258e" | 2 | "clump-size" | "fixture.ClumpA" | "integer" | 3 | "integer" | 3 | ">=" | 2 | NULL | NULL | NULL | NULL
+18 | "C-5522b4859c" | 0 | "cognitive-complexity" | "fixture.Parent" | "integer" | 0 | NULL | NULL | NULL | 9 | NULL | NULL | NULL | NULL
+19 | "C-5522b4859c" | 1 | "dependency-overlap" | "all.go:937:[\"fixture.stepOne\",\"fixture.stepTwo\"]" | "real" | 1 | NULL | NULL | NULL | 9 | 1 | NULL | 1 | 2
+20 | "C-5522b4859c" | 2 | "dependency-overlap" | "all.go:937:mean" | "real" | 1 | "real" | 0.5 | ">=" | 9 | 1 | NULL | NULL | NULL
+21 | "C-5522b4859c" | 3 | "dependency-set" | "fixture.stepOne" | "list" | NULL | NULL | NULL | NULL | 10 | NULL | NULL | NULL | NULL
+22 | "C-5522b4859c" | 4 | "dependency-set" | "fixture.stepTwo" | "list" | NULL | NULL | NULL | NULL | 11 | NULL | NULL | NULL | NULL
+23 | "C-5522b4859c" | 5 | "expanded-complexity" | "fixture.Parent" | "integer" | 0 | NULL | NULL | NULL | 9 | NULL | NULL | NULL | NULL
+24 | "C-5522b4859c" | 6 | "expanded-lines" | "fixture.Parent" | "integer" | 12 | "integer" | 10 | ">" | 9 | NULL | NULL | NULL | NULL
+25 | "C-5522b4859c" | 7 | "forwarded-input-set" | "all.go:937:member:fixture.stepOne" | "list" | NULL | NULL | NULL | NULL | 9 | 1 | 1 | NULL | NULL
+26 | "C-5522b4859c" | 8 | "forwarded-input-set" | "all.go:937:member:fixture.stepTwo" | "list" | NULL | NULL | NULL | NULL | 9 | 1 | 2 | NULL | NULL
+27 | "C-5522b4859c" | 9 | "function-lines" | "fixture.Parent" | "integer" | 2 | NULL | NULL | NULL | 9 | NULL | NULL | NULL | NULL
+28 | "C-5522b4859c" | 10 | "helper-count" | "all.go:937" | "integer" | 2 | "integer" | 2 | ">=" | 9 | 1 | NULL | NULL | NULL
+29 | "C-5522b4859c" | 11 | "parameter-overlap" | "all.go:937:mean" | "real" | 1 | "real" | 0.75 | ">=" | 9 | 1 | NULL | NULL | NULL
+30 | "C-5522b4859c" | 12 | "parameter-overlap" | "all.go:937:member:fixture.stepOne" | "real" | 1 | NULL | NULL | NULL | 9 | 1 | 1 | NULL | NULL
+31 | "C-5522b4859c" | 13 | "parameter-overlap" | "all.go:937:member:fixture.stepTwo" | "real" | 1 | NULL | NULL | NULL | 9 | 1 | 2 | NULL | NULL
+32 | "C-5522b4859c" | 14 | "parent-input-set" | "all.go:937" | "list" | NULL | NULL | NULL | NULL | 9 | 1 | NULL | NULL | NULL
+33 | "C-885c8a146f" | 0 | "swappable-parameter-pairs" | "fixture.Parent" | "integer" | 1 | "integer" | 0 | ">" | 9 | NULL | NULL | NULL | NULL
+34 | "C-4118706d73" | 0 | "swappable-parameter-pairs" | "fixture.stepOne" | "integer" | 1 | "integer" | 0 | ">" | 10 | NULL | NULL | NULL | NULL
+35 | "C-6ff1db59b8" | 0 | "swappable-parameter-pairs" | "fixture.stepTwo" | "integer" | 1 | "integer" | 0 | ">" | 11 | NULL | NULL | NULL | NULL
+36 | "C-bd6e66f9ad" | 0 | "prose-comments" | "fixture.<package-clause>" | "integer" | 1 | "integer" | 0 | ">" | 12 | NULL | NULL | NULL | NULL
+37 | "C-b06ec7d1d9" | 0 | "common-role" | "R-1472e00c1939847046a7e92bce14a195bb5f711750e4a1fd806bf29b693130e2" | "list" | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+38 | "C-b06ec7d1d9" | 1 | "selected-implementation-count" | "selection.go:358" | "integer" | 2 | "integer" | 2 | ">=" | 13 | NULL | NULL | NULL | NULL
+39 | "C-b06ec7d1d9" | 2 | "selected-implementation-set" | "selection.go:358" | "list" | NULL | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
+40 | "C-b06ec7d1d9" | 3 | "selected-message-set" | "selection.go:358" | "list" | NULL | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
+41 | "C-b06ec7d1d9" | 4 | "selected-role" | "fixture.Deliver" | "list" | NULL | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
+42 | "C-b06ec7d1d9" | 5 | "selected-use-count" | "selection.go:358" | "integer" | 2 | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
+43 | "C-b06ec7d1d9" | 6 | "selection-use-sites" | "fixture.Deliver:fixture.Sender" | "integer" | 1 | NULL | NULL | NULL | 13 | NULL | NULL | NULL | NULL
+44 | "C-82bc134f4f" | 0 | "repeated-variant-count" | "value:fixture.SourceKind" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
+45 | "C-82bc134f4f" | 1 | "repeated-variant-set" | "value:fixture.SourceKind" | "list" | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+46 | "C-82bc134f4f" | 2 | "variant-decision-sites" | "value:fixture.SourceKind" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
+47 | "C-82bc134f4f" | 3 | "variant-set" | "variants.go:143" | "list" | NULL | NULL | NULL | NULL | 15 | NULL | NULL | NULL | NULL
+48 | "C-82bc134f4f" | 4 | "variant-set" | "variants.go:269" | "list" | NULL | NULL | NULL | NULL | 14 | NULL | NULL | NULL | NULL
+49 | "C-82bc134f4f" | 5 | "variant-support" | "value:fixture.SourceKind=\"reuters\"" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
+50 | "C-82bc134f4f" | 6 | "variant-support" | "value:fixture.SourceKind=\"rss\"" | "integer" | 2 | "integer" | 2 | ">=" | NULL | NULL | NULL | NULL | NULL
 
 [cluster_members] id | cluster_id | case_id | helper_declaration_id | ordinal | call_offset
 1 | 1 | "C-5522b4859c" | 10 | 0 | 937
@@ -434,7 +491,7 @@
 "MPR-62fc8a57f021a4f14e846c371619c0a48b2c8e5db45e1b8882f48486779aa2cb" | "C-b06ec7d1d9"
 
 [correlation_evidence] correlation_id | case_id | receipt_id
-"MPR-62fc8a57f021a4f14e846c371619c0a48b2c8e5db45e1b8882f48486779aa2cb" | "C-b06ec7d1d9" | 138
+"MPR-62fc8a57f021a4f14e846c371619c0a48b2c8e5db45e1b8882f48486779aa2cb" | "C-b06ec7d1d9" | 156
 
 [correlation_guidance] correlation_id | kind | ordinal | text
 "MPR-62fc8a57f021a4f14e846c371619c0a48b2c8e5db45e1b8882f48486779aa2cb" | "avoid" | 0 | "Do not introduce an interface while leaving repeated concrete selection in every caller."
@@ -529,65 +586,65 @@
 24 | "type:fixture.SourceKind"
 
 [dependency_receipts] declaration_id | dependency_id | receipt_id | case_id
-6 | 2 | 25 | "C-4fb5041cb7"
-6 | 3 | 43 | "C-4fb5041cb7"
-6 | 3 | 47 | "C-4fb5041cb7"
-6 | 4 | 33 | "C-4fb5041cb7"
-6 | 5 | 31 | "C-4fb5041cb7"
-6 | 6 | 35 | "C-4fb5041cb7"
-6 | 7 | 27 | "C-4fb5041cb7"
-6 | 7 | 37 | "C-4fb5041cb7"
-6 | 8 | 29 | "C-4fb5041cb7"
-6 | 8 | 39 | "C-4fb5041cb7"
-6 | 9 | 24 | "C-4fb5041cb7"
-6 | 10 | 41 | "C-4fb5041cb7"
-6 | 10 | 44 | "C-4fb5041cb7"
-6 | 11 | 32 | "C-4fb5041cb7"
-6 | 12 | 42 | "C-4fb5041cb7"
-6 | 12 | 45 | "C-4fb5041cb7"
-6 | 12 | 46 | "C-4fb5041cb7"
-6 | 13 | 30 | "C-4fb5041cb7"
-6 | 14 | 34 | "C-4fb5041cb7"
-6 | 15 | 36 | "C-4fb5041cb7"
-6 | 16 | 26 | "C-4fb5041cb7"
-6 | 17 | 38 | "C-4fb5041cb7"
-6 | 18 | 28 | "C-4fb5041cb7"
-10 | 12 | 88 | "C-5522b4859c"
-10 | 12 | 92 | "C-5522b4859c"
-10 | 12 | 96 | "C-5522b4859c"
-10 | 12 | 100 | "C-5522b4859c"
-10 | 12 | 104 | "C-5522b4859c"
-10 | 12 | 108 | "C-5522b4859c"
-10 | 19 | 87 | "C-5522b4859c"
-10 | 19 | 91 | "C-5522b4859c"
-10 | 19 | 95 | "C-5522b4859c"
-10 | 19 | 99 | "C-5522b4859c"
-10 | 19 | 103 | "C-5522b4859c"
-10 | 19 | 107 | "C-5522b4859c"
-10 | 20 | 89 | "C-5522b4859c"
-10 | 20 | 93 | "C-5522b4859c"
-10 | 20 | 97 | "C-5522b4859c"
-10 | 20 | 101 | "C-5522b4859c"
-10 | 20 | 105 | "C-5522b4859c"
-10 | 20 | 109 | "C-5522b4859c"
-11 | 12 | 113 | "C-5522b4859c"
-11 | 12 | 117 | "C-5522b4859c"
-11 | 12 | 121 | "C-5522b4859c"
-11 | 12 | 125 | "C-5522b4859c"
-11 | 12 | 129 | "C-5522b4859c"
-11 | 12 | 133 | "C-5522b4859c"
-11 | 19 | 112 | "C-5522b4859c"
-11 | 19 | 116 | "C-5522b4859c"
-11 | 19 | 120 | "C-5522b4859c"
-11 | 19 | 124 | "C-5522b4859c"
-11 | 19 | 128 | "C-5522b4859c"
-11 | 19 | 132 | "C-5522b4859c"
-11 | 20 | 114 | "C-5522b4859c"
-11 | 20 | 118 | "C-5522b4859c"
-11 | 20 | 122 | "C-5522b4859c"
-11 | 20 | 126 | "C-5522b4859c"
-11 | 20 | 130 | "C-5522b4859c"
-11 | 20 | 134 | "C-5522b4859c"
+6 | 2 | 34 | "C-4fb5041cb7"
+6 | 3 | 52 | "C-4fb5041cb7"
+6 | 3 | 56 | "C-4fb5041cb7"
+6 | 4 | 42 | "C-4fb5041cb7"
+6 | 5 | 40 | "C-4fb5041cb7"
+6 | 6 | 44 | "C-4fb5041cb7"
+6 | 7 | 36 | "C-4fb5041cb7"
+6 | 7 | 46 | "C-4fb5041cb7"
+6 | 8 | 38 | "C-4fb5041cb7"
+6 | 8 | 48 | "C-4fb5041cb7"
+6 | 9 | 33 | "C-4fb5041cb7"
+6 | 10 | 50 | "C-4fb5041cb7"
+6 | 10 | 53 | "C-4fb5041cb7"
+6 | 11 | 41 | "C-4fb5041cb7"
+6 | 12 | 51 | "C-4fb5041cb7"
+6 | 12 | 54 | "C-4fb5041cb7"
+6 | 12 | 55 | "C-4fb5041cb7"
+6 | 13 | 39 | "C-4fb5041cb7"
+6 | 14 | 43 | "C-4fb5041cb7"
+6 | 15 | 45 | "C-4fb5041cb7"
+6 | 16 | 35 | "C-4fb5041cb7"
+6 | 17 | 47 | "C-4fb5041cb7"
+6 | 18 | 37 | "C-4fb5041cb7"
+10 | 12 | 97 | "C-5522b4859c"
+10 | 12 | 101 | "C-5522b4859c"
+10 | 12 | 105 | "C-5522b4859c"
+10 | 12 | 109 | "C-5522b4859c"
+10 | 12 | 113 | "C-5522b4859c"
+10 | 12 | 117 | "C-5522b4859c"
+10 | 19 | 96 | "C-5522b4859c"
+10 | 19 | 100 | "C-5522b4859c"
+10 | 19 | 104 | "C-5522b4859c"
+10 | 19 | 108 | "C-5522b4859c"
+10 | 19 | 112 | "C-5522b4859c"
+10 | 19 | 116 | "C-5522b4859c"
+10 | 20 | 98 | "C-5522b4859c"
+10 | 20 | 102 | "C-5522b4859c"
+10 | 20 | 106 | "C-5522b4859c"
+10 | 20 | 110 | "C-5522b4859c"
+10 | 20 | 114 | "C-5522b4859c"
+10 | 20 | 118 | "C-5522b4859c"
+11 | 12 | 122 | "C-5522b4859c"
+11 | 12 | 126 | "C-5522b4859c"
+11 | 12 | 130 | "C-5522b4859c"
+11 | 12 | 134 | "C-5522b4859c"
+11 | 12 | 138 | "C-5522b4859c"
+11 | 12 | 142 | "C-5522b4859c"
+11 | 19 | 121 | "C-5522b4859c"
+11 | 19 | 125 | "C-5522b4859c"
+11 | 19 | 129 | "C-5522b4859c"
+11 | 19 | 133 | "C-5522b4859c"
+11 | 19 | 137 | "C-5522b4859c"
+11 | 19 | 141 | "C-5522b4859c"
+11 | 20 | 123 | "C-5522b4859c"
+11 | 20 | 127 | "C-5522b4859c"
+11 | 20 | 131 | "C-5522b4859c"
+11 | 20 | 135 | "C-5522b4859c"
+11 | 20 | 139 | "C-5522b4859c"
+11 | 20 | 143 | "C-5522b4859c"
 
 [files] id | path
 1 | "all.go"
@@ -601,49 +658,49 @@
 "SUC-001" | "This rule deliberately treats local concrete-player selection followed by role collaboration as architectural pressure. This is a provisional dogfooding policy; its review note does not change the case verdict." | "Show the human the selected role, concrete origins, controlling decision, value-flow evidence, and downstream messages. Discuss whether this function should own both implementation selection and collaboration before changing code or requesting suppression."
 
 [receipt_expansion_declarations] receipt_id | ordinal | declaration_id | symbol
-86 | 0 | 9 | "fixture.Parent"
-86 | 1 | 10 | "fixture.stepOne"
-90 | 0 | 9 | "fixture.Parent"
-90 | 1 | 10 | "fixture.stepOne"
-94 | 0 | 9 | "fixture.Parent"
-94 | 1 | 10 | "fixture.stepOne"
-98 | 0 | 9 | "fixture.Parent"
-98 | 1 | 10 | "fixture.stepOne"
-102 | 0 | 9 | "fixture.Parent"
-102 | 1 | 10 | "fixture.stepOne"
-106 | 0 | 9 | "fixture.Parent"
-106 | 1 | 10 | "fixture.stepOne"
+95 | 0 | 9 | "fixture.Parent"
+95 | 1 | 10 | "fixture.stepOne"
+99 | 0 | 9 | "fixture.Parent"
+99 | 1 | 10 | "fixture.stepOne"
+103 | 0 | 9 | "fixture.Parent"
+103 | 1 | 10 | "fixture.stepOne"
+107 | 0 | 9 | "fixture.Parent"
+107 | 1 | 10 | "fixture.stepOne"
 111 | 0 | 9 | "fixture.Parent"
-111 | 1 | 11 | "fixture.stepTwo"
+111 | 1 | 10 | "fixture.stepOne"
 115 | 0 | 9 | "fixture.Parent"
-115 | 1 | 11 | "fixture.stepTwo"
-119 | 0 | 9 | "fixture.Parent"
-119 | 1 | 11 | "fixture.stepTwo"
-123 | 0 | 9 | "fixture.Parent"
-123 | 1 | 11 | "fixture.stepTwo"
-127 | 0 | 9 | "fixture.Parent"
-127 | 1 | 11 | "fixture.stepTwo"
-131 | 0 | 9 | "fixture.Parent"
-131 | 1 | 11 | "fixture.stepTwo"
+115 | 1 | 10 | "fixture.stepOne"
+120 | 0 | 9 | "fixture.Parent"
+120 | 1 | 11 | "fixture.stepTwo"
+124 | 0 | 9 | "fixture.Parent"
+124 | 1 | 11 | "fixture.stepTwo"
+128 | 0 | 9 | "fixture.Parent"
+128 | 1 | 11 | "fixture.stepTwo"
+132 | 0 | 9 | "fixture.Parent"
+132 | 1 | 11 | "fixture.stepTwo"
+136 | 0 | 9 | "fixture.Parent"
+136 | 1 | 11 | "fixture.stepTwo"
+140 | 0 | 9 | "fixture.Parent"
+140 | 1 | 11 | "fixture.stepTwo"
 
 [receipt_expansion_sites] receipt_id | ordinal | file_id | call_offset | owner_declaration_id
-86 | 0 | 1 | 937 | 9
-90 | 0 | 1 | 937 | 9
-94 | 0 | 1 | 937 | 9
-98 | 0 | 1 | 937 | 9
-102 | 0 | 1 | 937 | 9
-106 | 0 | 1 | 937 | 9
-111 | 0 | 1 | 952 | 9
-115 | 0 | 1 | 952 | 9
-119 | 0 | 1 | 952 | 9
-123 | 0 | 1 | 952 | 9
-127 | 0 | 1 | 952 | 9
-131 | 0 | 1 | 952 | 9
+95 | 0 | 1 | 937 | 9
+99 | 0 | 1 | 937 | 9
+103 | 0 | 1 | 937 | 9
+107 | 0 | 1 | 937 | 9
+111 | 0 | 1 | 937 | 9
+115 | 0 | 1 | 937 | 9
+120 | 0 | 1 | 952 | 9
+124 | 0 | 1 | 952 | 9
+128 | 0 | 1 | 952 | 9
+132 | 0 | 1 | 952 | 9
+136 | 0 | 1 | 952 | 9
+140 | 0 | 1 | 952 | 9
 
 [refactoring_stages] id | ordinal | name | task | state | pending_definition | issue_count
 
 [report] id | schema_version | columbo_version
-1 | 12 | "test"
+1 | 13 | "test"
 
 [role_candidate_case_links] candidate_id | case_id
 "R-1472e00c1939847046a7e92bce14a195bb5f711750e4a1fd806bf29b693130e2" | "C-b06ec7d1d9"
@@ -723,144 +780,162 @@
 16 | "C-ad03ea5957" | 3 | "parameter" | 1 | 27 | 27 | 336 | 353 | "2:int" | "integer" | 5 | NULL | 8 | ""
 17 | "C-ad03ea5957" | 4 | "parameter" | 1 | 27 | 27 | 336 | 353 | "3:int" | "integer" | 5 | NULL | 8 | ""
 18 | "C-ad03ea5957" | 5 | "parameter" | 1 | 27 | 27 | 336 | 353 | "4:int" | "integer" | 5 | NULL | 8 | ""
-19 | "C-3d6d2adfd3" | 0 | "declaration" | 1 | 28 | 38 | 358 | 453 | "fixture.Complex" | NULL | NULL | NULL | 5 | ""
-20 | "C-3d6d2adfd3" | 1 | "metric-contribution" | 1 | 29 | 29 | 385 | 387 | "cognitive-complexity" | "integer" | 1 | 0 | 5 | ""
-21 | "C-3d6d2adfd3" | 2 | "metric-contribution" | 1 | 30 | 30 | 394 | 396 | "cognitive-complexity" | "integer" | 2 | 1 | 5 | ""
-22 | "C-3d6d2adfd3" | 3 | "metric-contribution" | 1 | 31 | 31 | 404 | 407 | "cognitive-complexity" | "integer" | 3 | 2 | 5 | ""
-23 | "C-3d6d2adfd3" | 4 | "metric-contribution" | 1 | 32 | 32 | 416 | 418 | "cognitive-complexity" | "integer" | 4 | 3 | 5 | ""
-24 | "C-4fb5041cb7" | 0 | "dependency" | 1 | 39 | 39 | 474 | 486 | "type:bytes.Buffer" | NULL | NULL | NULL | 6 | ""
-25 | "C-4fb5041cb7" | 1 | "dependency-inventory" | 1 | 39 | 39 | 480 | 486 | "package:bytes" | NULL | NULL | NULL | 6 | ""
-26 | "C-4fb5041cb7" | 2 | "dependency" | 1 | 39 | 39 | 490 | 504 | "type:strings.Reader" | NULL | NULL | NULL | 6 | ""
-27 | "C-4fb5041cb7" | 3 | "dependency-inventory" | 1 | 39 | 39 | 498 | 504 | "package:strings" | NULL | NULL | NULL | 6 | ""
-28 | "C-4fb5041cb7" | 4 | "dependency" | 1 | 39 | 39 | 508 | 517 | "type:time.Time" | NULL | NULL | NULL | 6 | ""
-29 | "C-4fb5041cb7" | 5 | "dependency-inventory" | 1 | 39 | 39 | 513 | 517 | "package:time" | NULL | NULL | NULL | 6 | ""
-30 | "C-4fb5041cb7" | 6 | "dependency" | 1 | 39 | 39 | 521 | 528 | "type:net/url.URL" | NULL | NULL | NULL | 6 | ""
-31 | "C-4fb5041cb7" | 7 | "dependency-inventory" | 1 | 39 | 39 | 525 | 528 | "package:net/url" | NULL | NULL | NULL | 6 | ""
-32 | "C-4fb5041cb7" | 8 | "dependency" | 1 | 39 | 39 | 532 | 544 | "type:encoding/json.Decoder" | NULL | NULL | NULL | 6 | ""
-33 | "C-4fb5041cb7" | 9 | "dependency-inventory" | 1 | 39 | 39 | 537 | 544 | "package:encoding/json" | NULL | NULL | NULL | 6 | ""
-34 | "C-4fb5041cb7" | 10 | "dependency" | 1 | 39 | 39 | 549 | 562 | "type:regexp.Regexp" | NULL | NULL | NULL | 6 | ""
-35 | "C-4fb5041cb7" | 11 | "dependency-inventory" | 1 | 39 | 39 | 556 | 562 | "package:regexp" | NULL | NULL | NULL | 6 | ""
-36 | "C-4fb5041cb7" | 12 | "dependency" | 1 | 39 | 39 | 567 | 582 | "type:strings.Builder" | NULL | NULL | NULL | 6 | ""
-37 | "C-4fb5041cb7" | 13 | "dependency-inventory" | 1 | 39 | 39 | 575 | 582 | "package:strings" | NULL | NULL | NULL | 6 | ""
-38 | "C-4fb5041cb7" | 14 | "dependency" | 1 | 39 | 39 | 587 | 600 | "type:time.Duration" | NULL | NULL | NULL | 6 | ""
-39 | "C-4fb5041cb7" | 15 | "dependency-inventory" | 1 | 39 | 39 | 592 | 600 | "package:time" | NULL | NULL | NULL | 6 | ""
-40 | "C-4fb5041cb7" | 16 | "declaration" | 1 | 39 | 42 | 454 | 656 | "fixture.Dependencies" | NULL | NULL | NULL | 6 | ""
-41 | "C-4fb5041cb7" | 17 | "dependency" | 1 | 40 | 40 | 614 | 639 | "type:database/sql.DB" | NULL | NULL | NULL | 6 | ""
-42 | "C-4fb5041cb7" | 18 | "dependency-inventory" | 1 | 40 | 40 | 614 | 639 | "type:error" | NULL | NULL | NULL | 6 | ""
-43 | "C-4fb5041cb7" | 19 | "dependency-inventory" | 1 | 40 | 40 | 618 | 622 | "package:database/sql" | NULL | NULL | NULL | 6 | ""
-44 | "C-4fb5041cb7" | 20 | "dependency" | 1 | 41 | 41 | 645 | 652 | "type:database/sql.DB" | NULL | NULL | NULL | 6 | ""
-45 | "C-4fb5041cb7" | 21 | "dependency-inventory" | 1 | 41 | 41 | 645 | 652 | "type:error" | NULL | NULL | NULL | 6 | ""
-46 | "C-4fb5041cb7" | 22 | "dependency-inventory" | 1 | 41 | 41 | 645 | 654 | "type:error" | NULL | NULL | NULL | 6 | ""
-47 | "C-4fb5041cb7" | 23 | "dependency-inventory" | 1 | 41 | 41 | 648 | 652 | "package:database/sql" | NULL | NULL | NULL | 6 | ""
-48 | "C-cf8ec1ee12" | 0 | "parameter" | 1 | 39 | 39 | 472 | 486 | "0:bytes.Buffer" | "integer" | 1 | NULL | 6 | ""
-49 | "C-cf8ec1ee12" | 1 | "parameter" | 1 | 39 | 39 | 488 | 504 | "1:strings.Reader" | "integer" | 1 | NULL | 6 | ""
-50 | "C-cf8ec1ee12" | 2 | "parameter" | 1 | 39 | 39 | 506 | 517 | "2:time.Time" | "integer" | 1 | NULL | 6 | ""
-51 | "C-cf8ec1ee12" | 3 | "parameter" | 1 | 39 | 39 | 519 | 528 | "3:net/url.URL" | "integer" | 1 | NULL | 6 | ""
-52 | "C-cf8ec1ee12" | 4 | "parameter" | 1 | 39 | 39 | 530 | 544 | "4:encoding/json.Decoder" | "integer" | 1 | NULL | 6 | ""
-53 | "C-cf8ec1ee12" | 5 | "parameter" | 1 | 39 | 39 | 546 | 562 | "5:regexp.Regexp" | "integer" | 1 | NULL | 6 | ""
-54 | "C-cf8ec1ee12" | 6 | "parameter" | 1 | 39 | 39 | 564 | 582 | "6:strings.Builder" | "integer" | 1 | NULL | 6 | ""
-55 | "C-cf8ec1ee12" | 7 | "parameter" | 1 | 39 | 39 | 584 | 600 | "7:time.Duration" | "integer" | 1 | NULL | 6 | ""
-56 | "C-cf8ec1ee12" | 8 | "declaration" | 1 | 39 | 42 | 454 | 656 | "fixture.Dependencies" | NULL | NULL | NULL | 6 | ""
-57 | "C-4063b2b57c" | 0 | "declaration" | 1 | 47 | 49 | 713 | 791 | "fixture.(Own).Envy" | NULL | NULL | NULL | 1 | ""
-58 | "C-4063b2b57c" | 1 | "foreign-access" | 1 | 48 | 48 | 756 | 759 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
-59 | "C-4063b2b57c" | 2 | "foreign-access" | 1 | 48 | 48 | 762 | 765 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
-60 | "C-4063b2b57c" | 3 | "foreign-access" | 1 | 48 | 48 | 768 | 771 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
-61 | "C-4063b2b57c" | 4 | "foreign-access" | 1 | 48 | 48 | 774 | 777 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
-62 | "C-4063b2b57c" | 5 | "foreign-access" | 1 | 48 | 48 | 780 | 783 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
-63 | "C-4063b2b57c" | 6 | "foreign-access" | 1 | 48 | 48 | 786 | 789 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
-64 | "C-b79a56258e" | 0 | "declaration" | 1 | 50 | 50 | 792 | 831 | "fixture.ClumpA" | NULL | NULL | NULL | 2 | ""
-65 | "C-b79a56258e" | 1 | "parameter" | 1 | 50 | 50 | 804 | 809 | "0:int" | "integer" | 1 | NULL | 2 | ""
-66 | "C-b79a56258e" | 2 | "parameter" | 1 | 50 | 50 | 811 | 819 | "1:string" | "integer" | 1 | NULL | 2 | ""
-67 | "C-b79a56258e" | 3 | "parameter" | 1 | 50 | 50 | 821 | 827 | "2:bool" | "integer" | 1 | NULL | 2 | ""
-68 | "C-b79a56258e" | 4 | "declaration" | 1 | 51 | 51 | 832 | 871 | "fixture.ClumpB" | NULL | NULL | NULL | 3 | ""
-69 | "C-b79a56258e" | 5 | "parameter" | 1 | 51 | 51 | 844 | 849 | "0:int" | "integer" | 1 | NULL | 3 | ""
-70 | "C-b79a56258e" | 6 | "parameter" | 1 | 51 | 51 | 851 | 859 | "1:string" | "integer" | 1 | NULL | 3 | ""
-71 | "C-b79a56258e" | 7 | "parameter" | 1 | 51 | 51 | 861 | 867 | "2:bool" | "integer" | 1 | NULL | 3 | ""
-72 | "C-b79a56258e" | 8 | "declaration" | 1 | 52 | 52 | 872 | 911 | "fixture.ClumpC" | NULL | NULL | NULL | 4 | ""
-73 | "C-b79a56258e" | 9 | "parameter" | 1 | 52 | 52 | 884 | 889 | "0:int" | "integer" | 1 | NULL | 4 | ""
-74 | "C-b79a56258e" | 10 | "parameter" | 1 | 52 | 52 | 891 | 899 | "1:string" | "integer" | 1 | NULL | 4 | ""
-75 | "C-b79a56258e" | 11 | "parameter" | 1 | 52 | 52 | 901 | 907 | "2:bool" | "integer" | 1 | NULL | 4 | ""
-76 | "C-5522b4859c" | 0 | "declaration" | 1 | 53 | 56 | 912 | 967 | "fixture.Parent" | NULL | NULL | NULL | 9 | ""
-77 | "C-5522b4859c" | 1 | "metric-contribution" | 1 | 54 | 54 | 936 | 951 | "function-lines" | "integer" | 1 | NULL | 9 | ""
-78 | "C-5522b4859c" | 2 | "helper-call" | 1 | 54 | 54 | 937 | 950 | "fixture.stepOne" | NULL | NULL | NULL | 9 | ""
-79 | "C-5522b4859c" | 3 | "parameter" | 1 | 54 | 54 | 945 | 946 | "fixture.Parent:a@924" | NULL | NULL | NULL | 9 | ""
-80 | "C-5522b4859c" | 4 | "parameter" | 1 | 54 | 54 | 948 | 949 | "fixture.Parent:b@927" | NULL | NULL | NULL | 9 | ""
-81 | "C-5522b4859c" | 5 | "metric-contribution" | 1 | 55 | 55 | 951 | 966 | "function-lines" | "integer" | 1 | NULL | 9 | ""
-82 | "C-5522b4859c" | 6 | "helper-call" | 1 | 55 | 55 | 952 | 965 | "fixture.stepTwo" | NULL | NULL | NULL | 9 | ""
-83 | "C-5522b4859c" | 7 | "parameter" | 1 | 55 | 55 | 960 | 961 | "fixture.Parent:a@924" | NULL | NULL | NULL | 9 | ""
-84 | "C-5522b4859c" | 8 | "parameter" | 1 | 55 | 55 | 963 | 964 | "fixture.Parent:b@927" | NULL | NULL | NULL | 9 | ""
-85 | "C-5522b4859c" | 9 | "declaration" | 1 | 57 | 64 | 968 | 1090 | "fixture.stepOne" | NULL | NULL | NULL | 10 | ""
-86 | "C-5522b4859c" | 10 | "metric-contribution" | 1 | 58 | 58 | 993 | 1009 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
-87 | "C-5522b4859c" | 11 | "dependency-inventory" | 1 | 58 | 58 | 994 | 1008 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
-88 | "C-5522b4859c" | 12 | "dependency-inventory" | 1 | 58 | 58 | 994 | 1008 | "type:error" | NULL | NULL | NULL | 10 | ""
-89 | "C-5522b4859c" | 13 | "dependency" | 1 | 58 | 58 | 998 | 1005 | "package:fmt" | NULL | NULL | NULL | 10 | ""
-90 | "C-5522b4859c" | 14 | "metric-contribution" | 1 | 59 | 59 | 1009 | 1025 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
-91 | "C-5522b4859c" | 15 | "dependency-inventory" | 1 | 59 | 59 | 1010 | 1024 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
-92 | "C-5522b4859c" | 16 | "dependency-inventory" | 1 | 59 | 59 | 1010 | 1024 | "type:error" | NULL | NULL | NULL | 10 | ""
-93 | "C-5522b4859c" | 17 | "dependency" | 1 | 59 | 59 | 1014 | 1021 | "package:fmt" | NULL | NULL | NULL | 10 | ""
-94 | "C-5522b4859c" | 18 | "metric-contribution" | 1 | 60 | 60 | 1025 | 1041 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
-95 | "C-5522b4859c" | 19 | "dependency-inventory" | 1 | 60 | 60 | 1026 | 1040 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
-96 | "C-5522b4859c" | 20 | "dependency-inventory" | 1 | 60 | 60 | 1026 | 1040 | "type:error" | NULL | NULL | NULL | 10 | ""
-97 | "C-5522b4859c" | 21 | "dependency" | 1 | 60 | 60 | 1030 | 1037 | "package:fmt" | NULL | NULL | NULL | 10 | ""
-98 | "C-5522b4859c" | 22 | "metric-contribution" | 1 | 61 | 61 | 1041 | 1057 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
-99 | "C-5522b4859c" | 23 | "dependency-inventory" | 1 | 61 | 61 | 1042 | 1056 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
-100 | "C-5522b4859c" | 24 | "dependency-inventory" | 1 | 61 | 61 | 1042 | 1056 | "type:error" | NULL | NULL | NULL | 10 | ""
-101 | "C-5522b4859c" | 25 | "dependency" | 1 | 61 | 61 | 1046 | 1053 | "package:fmt" | NULL | NULL | NULL | 10 | ""
-102 | "C-5522b4859c" | 26 | "metric-contribution" | 1 | 62 | 62 | 1057 | 1073 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
-103 | "C-5522b4859c" | 27 | "dependency-inventory" | 1 | 62 | 62 | 1058 | 1072 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
-104 | "C-5522b4859c" | 28 | "dependency-inventory" | 1 | 62 | 62 | 1058 | 1072 | "type:error" | NULL | NULL | NULL | 10 | ""
-105 | "C-5522b4859c" | 29 | "dependency" | 1 | 62 | 62 | 1062 | 1069 | "package:fmt" | NULL | NULL | NULL | 10 | ""
-106 | "C-5522b4859c" | 30 | "metric-contribution" | 1 | 63 | 63 | 1073 | 1089 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
-107 | "C-5522b4859c" | 31 | "dependency-inventory" | 1 | 63 | 63 | 1074 | 1088 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
-108 | "C-5522b4859c" | 32 | "dependency-inventory" | 1 | 63 | 63 | 1074 | 1088 | "type:error" | NULL | NULL | NULL | 10 | ""
-109 | "C-5522b4859c" | 33 | "dependency" | 1 | 63 | 63 | 1078 | 1085 | "package:fmt" | NULL | NULL | NULL | 10 | ""
-110 | "C-5522b4859c" | 34 | "declaration" | 1 | 65 | 72 | 1091 | 1213 | "fixture.stepTwo" | NULL | NULL | NULL | 11 | ""
-111 | "C-5522b4859c" | 35 | "metric-contribution" | 1 | 66 | 66 | 1116 | 1132 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
-112 | "C-5522b4859c" | 36 | "dependency-inventory" | 1 | 66 | 66 | 1117 | 1131 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
-113 | "C-5522b4859c" | 37 | "dependency-inventory" | 1 | 66 | 66 | 1117 | 1131 | "type:error" | NULL | NULL | NULL | 11 | ""
-114 | "C-5522b4859c" | 38 | "dependency" | 1 | 66 | 66 | 1121 | 1128 | "package:fmt" | NULL | NULL | NULL | 11 | ""
-115 | "C-5522b4859c" | 39 | "metric-contribution" | 1 | 67 | 67 | 1132 | 1148 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
-116 | "C-5522b4859c" | 40 | "dependency-inventory" | 1 | 67 | 67 | 1133 | 1147 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
-117 | "C-5522b4859c" | 41 | "dependency-inventory" | 1 | 67 | 67 | 1133 | 1147 | "type:error" | NULL | NULL | NULL | 11 | ""
-118 | "C-5522b4859c" | 42 | "dependency" | 1 | 67 | 67 | 1137 | 1144 | "package:fmt" | NULL | NULL | NULL | 11 | ""
-119 | "C-5522b4859c" | 43 | "metric-contribution" | 1 | 68 | 68 | 1148 | 1164 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
-120 | "C-5522b4859c" | 44 | "dependency-inventory" | 1 | 68 | 68 | 1149 | 1163 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
-121 | "C-5522b4859c" | 45 | "dependency-inventory" | 1 | 68 | 68 | 1149 | 1163 | "type:error" | NULL | NULL | NULL | 11 | ""
-122 | "C-5522b4859c" | 46 | "dependency" | 1 | 68 | 68 | 1153 | 1160 | "package:fmt" | NULL | NULL | NULL | 11 | ""
-123 | "C-5522b4859c" | 47 | "metric-contribution" | 1 | 69 | 69 | 1164 | 1180 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
-124 | "C-5522b4859c" | 48 | "dependency-inventory" | 1 | 69 | 69 | 1165 | 1179 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
-125 | "C-5522b4859c" | 49 | "dependency-inventory" | 1 | 69 | 69 | 1165 | 1179 | "type:error" | NULL | NULL | NULL | 11 | ""
-126 | "C-5522b4859c" | 50 | "dependency" | 1 | 69 | 69 | 1169 | 1176 | "package:fmt" | NULL | NULL | NULL | 11 | ""
-127 | "C-5522b4859c" | 51 | "metric-contribution" | 1 | 70 | 70 | 1180 | 1196 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
-128 | "C-5522b4859c" | 52 | "dependency-inventory" | 1 | 70 | 70 | 1181 | 1195 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
-129 | "C-5522b4859c" | 53 | "dependency-inventory" | 1 | 70 | 70 | 1181 | 1195 | "type:error" | NULL | NULL | NULL | 11 | ""
-130 | "C-5522b4859c" | 54 | "dependency" | 1 | 70 | 70 | 1185 | 1192 | "package:fmt" | NULL | NULL | NULL | 11 | ""
-131 | "C-5522b4859c" | 55 | "metric-contribution" | 1 | 71 | 71 | 1196 | 1212 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
-132 | "C-5522b4859c" | 56 | "dependency-inventory" | 1 | 71 | 71 | 1197 | 1211 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
-133 | "C-5522b4859c" | 57 | "dependency-inventory" | 1 | 71 | 71 | 1197 | 1211 | "type:error" | NULL | NULL | NULL | 11 | ""
-134 | "C-5522b4859c" | 58 | "dependency" | 1 | 71 | 71 | 1201 | 1208 | "package:fmt" | NULL | NULL | NULL | 11 | ""
-135 | "C-bd6e66f9ad" | 0 | "prose-comment" | 2 | 3 | 3 | 17 | 82 | "fixture.<package-clause>" | "integer" | 1 | NULL | 12 | ""
-136 | "C-b06ec7d1d9" | 0 | "declaration" | 3 | 16 | 27 | 305 | 505 | "fixture.Deliver" | NULL | NULL | NULL | 13 | ""
-137 | "C-b06ec7d1d9" | 1 | "role-selection" | 3 | 18 | 22 | 358 | 418 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
-138 | "C-b06ec7d1d9" | 2 | "selection-decision" | 3 | 18 | 22 | 358 | 418 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
-139 | "C-b06ec7d1d9" | 3 | "role-origin" | 3 | 19 | 19 | 380 | 387 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
-140 | "C-b06ec7d1d9" | 4 | "selection-origin" | 3 | 19 | 19 | 380 | 387 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
-141 | "C-b06ec7d1d9" | 5 | "role-origin" | 3 | 21 | 21 | 409 | 415 | "*fixture.SMS" | NULL | NULL | NULL | 13 | ""
-142 | "C-b06ec7d1d9" | 6 | "selection-origin" | 3 | 21 | 21 | 409 | 415 | "fixture.SMS" | NULL | NULL | NULL | 13 | ""
-143 | "C-b06ec7d1d9" | 7 | "selection-flow" | 3 | 23 | 23 | 420 | 438 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
-144 | "C-b06ec7d1d9" | 8 | "selection-flow" | 3 | 24 | 24 | 440 | 458 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
-145 | "C-b06ec7d1d9" | 9 | "role-message" | 3 | 25 | 25 | 460 | 480 | "*fixture.SMS" | NULL | NULL | NULL | 13 | ""
-146 | "C-b06ec7d1d9" | 10 | "role-message" | 3 | 25 | 25 | 460 | 480 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
-147 | "C-b06ec7d1d9" | 11 | "selected-message" | 3 | 25 | 25 | 460 | 480 | "Send(string) error" | NULL | NULL | NULL | 13 | ""
-148 | "C-b06ec7d1d9" | 12 | "role-message" | 3 | 26 | 26 | 489 | 503 | "*fixture.SMS" | NULL | NULL | NULL | 13 | ""
-149 | "C-b06ec7d1d9" | 13 | "role-message" | 3 | 26 | 26 | 489 | 503 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
-150 | "C-b06ec7d1d9" | 14 | "selected-message" | 3 | 26 | 26 | 489 | 503 | "Close() error" | NULL | NULL | NULL | 13 | ""
-151 | "C-82bc134f4f" | 0 | "variant-decision" | 4 | 11 | 16 | 143 | 235 | "value:fixture.SourceKind" | NULL | NULL | NULL | 15 | ""
-152 | "C-82bc134f4f" | 1 | "variant-arm" | 4 | 12 | 12 | 163 | 166 | "value:fixture.SourceKind=\"rss\"" | NULL | NULL | NULL | 15 | "RSS"
-153 | "C-82bc134f4f" | 2 | "variant-arm" | 4 | 14 | 14 | 197 | 204 | "value:fixture.SourceKind=\"reuters\"" | NULL | NULL | NULL | 15 | "Reuters"
-154 | "C-82bc134f4f" | 3 | "variant-arm" | 4 | 19 | 19 | 280 | 283 | "value:fixture.SourceKind=\"rss\"" | NULL | NULL | NULL | 14 | "RSS"
-155 | "C-82bc134f4f" | 4 | "variant-decision" | 4 | 19 | 23 | 269 | 366 | "value:fixture.SourceKind" | NULL | NULL | NULL | 14 | ""
-156 | "C-82bc134f4f" | 5 | "variant-arm" | 4 | 21 | 21 | 329 | 336 | "value:fixture.SourceKind=\"reuters\"" | NULL | NULL | NULL | 14 | "Reuters"
+19 | "C-113f30a244" | 0 | "declaration" | 1 | 27 | 27 | 320 | 357 | "fixture.Parameters" | NULL | NULL | NULL | 8 | ""
+20 | "C-113f30a244" | 1 | "parameter" | 1 | 27 | 27 | 336 | 353 | "0:int" | "integer" | 5 | NULL | 8 | ""
+21 | "C-113f30a244" | 2 | "parameter" | 1 | 27 | 27 | 336 | 353 | "1:int" | "integer" | 5 | NULL | 8 | ""
+22 | "C-113f30a244" | 3 | "parameter" | 1 | 27 | 27 | 336 | 353 | "2:int" | "integer" | 5 | NULL | 8 | ""
+23 | "C-113f30a244" | 4 | "parameter" | 1 | 27 | 27 | 336 | 353 | "3:int" | "integer" | 5 | NULL | 8 | ""
+24 | "C-113f30a244" | 5 | "parameter" | 1 | 27 | 27 | 336 | 353 | "4:int" | "integer" | 5 | NULL | 8 | ""
+25 | "C-3d6d2adfd3" | 0 | "declaration" | 1 | 28 | 38 | 358 | 453 | "fixture.Complex" | NULL | NULL | NULL | 5 | ""
+26 | "C-3d6d2adfd3" | 1 | "metric-contribution" | 1 | 29 | 29 | 385 | 387 | "cognitive-complexity" | "integer" | 1 | 0 | 5 | ""
+27 | "C-3d6d2adfd3" | 2 | "metric-contribution" | 1 | 30 | 30 | 394 | 396 | "cognitive-complexity" | "integer" | 2 | 1 | 5 | ""
+28 | "C-3d6d2adfd3" | 3 | "metric-contribution" | 1 | 31 | 31 | 404 | 407 | "cognitive-complexity" | "integer" | 3 | 2 | 5 | ""
+29 | "C-3d6d2adfd3" | 4 | "metric-contribution" | 1 | 32 | 32 | 416 | 418 | "cognitive-complexity" | "integer" | 4 | 3 | 5 | ""
+30 | "C-5b05a58f43" | 0 | "parameter" | 1 | 28 | 28 | 371 | 380 | "0:bool" | "integer" | 2 | NULL | 5 | ""
+31 | "C-5b05a58f43" | 1 | "parameter" | 1 | 28 | 28 | 371 | 380 | "1:bool" | "integer" | 2 | NULL | 5 | ""
+32 | "C-5b05a58f43" | 2 | "declaration" | 1 | 28 | 38 | 358 | 453 | "fixture.Complex" | NULL | NULL | NULL | 5 | ""
+33 | "C-4fb5041cb7" | 0 | "dependency" | 1 | 39 | 39 | 474 | 486 | "type:bytes.Buffer" | NULL | NULL | NULL | 6 | ""
+34 | "C-4fb5041cb7" | 1 | "dependency-inventory" | 1 | 39 | 39 | 480 | 486 | "package:bytes" | NULL | NULL | NULL | 6 | ""
+35 | "C-4fb5041cb7" | 2 | "dependency" | 1 | 39 | 39 | 490 | 504 | "type:strings.Reader" | NULL | NULL | NULL | 6 | ""
+36 | "C-4fb5041cb7" | 3 | "dependency-inventory" | 1 | 39 | 39 | 498 | 504 | "package:strings" | NULL | NULL | NULL | 6 | ""
+37 | "C-4fb5041cb7" | 4 | "dependency" | 1 | 39 | 39 | 508 | 517 | "type:time.Time" | NULL | NULL | NULL | 6 | ""
+38 | "C-4fb5041cb7" | 5 | "dependency-inventory" | 1 | 39 | 39 | 513 | 517 | "package:time" | NULL | NULL | NULL | 6 | ""
+39 | "C-4fb5041cb7" | 6 | "dependency" | 1 | 39 | 39 | 521 | 528 | "type:net/url.URL" | NULL | NULL | NULL | 6 | ""
+40 | "C-4fb5041cb7" | 7 | "dependency-inventory" | 1 | 39 | 39 | 525 | 528 | "package:net/url" | NULL | NULL | NULL | 6 | ""
+41 | "C-4fb5041cb7" | 8 | "dependency" | 1 | 39 | 39 | 532 | 544 | "type:encoding/json.Decoder" | NULL | NULL | NULL | 6 | ""
+42 | "C-4fb5041cb7" | 9 | "dependency-inventory" | 1 | 39 | 39 | 537 | 544 | "package:encoding/json" | NULL | NULL | NULL | 6 | ""
+43 | "C-4fb5041cb7" | 10 | "dependency" | 1 | 39 | 39 | 549 | 562 | "type:regexp.Regexp" | NULL | NULL | NULL | 6 | ""
+44 | "C-4fb5041cb7" | 11 | "dependency-inventory" | 1 | 39 | 39 | 556 | 562 | "package:regexp" | NULL | NULL | NULL | 6 | ""
+45 | "C-4fb5041cb7" | 12 | "dependency" | 1 | 39 | 39 | 567 | 582 | "type:strings.Builder" | NULL | NULL | NULL | 6 | ""
+46 | "C-4fb5041cb7" | 13 | "dependency-inventory" | 1 | 39 | 39 | 575 | 582 | "package:strings" | NULL | NULL | NULL | 6 | ""
+47 | "C-4fb5041cb7" | 14 | "dependency" | 1 | 39 | 39 | 587 | 600 | "type:time.Duration" | NULL | NULL | NULL | 6 | ""
+48 | "C-4fb5041cb7" | 15 | "dependency-inventory" | 1 | 39 | 39 | 592 | 600 | "package:time" | NULL | NULL | NULL | 6 | ""
+49 | "C-4fb5041cb7" | 16 | "declaration" | 1 | 39 | 42 | 454 | 656 | "fixture.Dependencies" | NULL | NULL | NULL | 6 | ""
+50 | "C-4fb5041cb7" | 17 | "dependency" | 1 | 40 | 40 | 614 | 639 | "type:database/sql.DB" | NULL | NULL | NULL | 6 | ""
+51 | "C-4fb5041cb7" | 18 | "dependency-inventory" | 1 | 40 | 40 | 614 | 639 | "type:error" | NULL | NULL | NULL | 6 | ""
+52 | "C-4fb5041cb7" | 19 | "dependency-inventory" | 1 | 40 | 40 | 618 | 622 | "package:database/sql" | NULL | NULL | NULL | 6 | ""
+53 | "C-4fb5041cb7" | 20 | "dependency" | 1 | 41 | 41 | 645 | 652 | "type:database/sql.DB" | NULL | NULL | NULL | 6 | ""
+54 | "C-4fb5041cb7" | 21 | "dependency-inventory" | 1 | 41 | 41 | 645 | 652 | "type:error" | NULL | NULL | NULL | 6 | ""
+55 | "C-4fb5041cb7" | 22 | "dependency-inventory" | 1 | 41 | 41 | 645 | 654 | "type:error" | NULL | NULL | NULL | 6 | ""
+56 | "C-4fb5041cb7" | 23 | "dependency-inventory" | 1 | 41 | 41 | 648 | 652 | "package:database/sql" | NULL | NULL | NULL | 6 | ""
+57 | "C-cf8ec1ee12" | 0 | "parameter" | 1 | 39 | 39 | 472 | 486 | "0:bytes.Buffer" | "integer" | 1 | NULL | 6 | ""
+58 | "C-cf8ec1ee12" | 1 | "parameter" | 1 | 39 | 39 | 488 | 504 | "1:strings.Reader" | "integer" | 1 | NULL | 6 | ""
+59 | "C-cf8ec1ee12" | 2 | "parameter" | 1 | 39 | 39 | 506 | 517 | "2:time.Time" | "integer" | 1 | NULL | 6 | ""
+60 | "C-cf8ec1ee12" | 3 | "parameter" | 1 | 39 | 39 | 519 | 528 | "3:net/url.URL" | "integer" | 1 | NULL | 6 | ""
+61 | "C-cf8ec1ee12" | 4 | "parameter" | 1 | 39 | 39 | 530 | 544 | "4:encoding/json.Decoder" | "integer" | 1 | NULL | 6 | ""
+62 | "C-cf8ec1ee12" | 5 | "parameter" | 1 | 39 | 39 | 546 | 562 | "5:regexp.Regexp" | "integer" | 1 | NULL | 6 | ""
+63 | "C-cf8ec1ee12" | 6 | "parameter" | 1 | 39 | 39 | 564 | 582 | "6:strings.Builder" | "integer" | 1 | NULL | 6 | ""
+64 | "C-cf8ec1ee12" | 7 | "parameter" | 1 | 39 | 39 | 584 | 600 | "7:time.Duration" | "integer" | 1 | NULL | 6 | ""
+65 | "C-cf8ec1ee12" | 8 | "declaration" | 1 | 39 | 42 | 454 | 656 | "fixture.Dependencies" | NULL | NULL | NULL | 6 | ""
+66 | "C-4063b2b57c" | 0 | "declaration" | 1 | 47 | 49 | 713 | 791 | "fixture.(Own).Envy" | NULL | NULL | NULL | 1 | ""
+67 | "C-4063b2b57c" | 1 | "foreign-access" | 1 | 48 | 48 | 756 | 759 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
+68 | "C-4063b2b57c" | 2 | "foreign-access" | 1 | 48 | 48 | 762 | 765 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
+69 | "C-4063b2b57c" | 3 | "foreign-access" | 1 | 48 | 48 | 768 | 771 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
+70 | "C-4063b2b57c" | 4 | "foreign-access" | 1 | 48 | 48 | 774 | 777 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
+71 | "C-4063b2b57c" | 5 | "foreign-access" | 1 | 48 | 48 | 780 | 783 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
+72 | "C-4063b2b57c" | 6 | "foreign-access" | 1 | 48 | 48 | 786 | 789 | "fixture.(Own).Envy:f@731" | NULL | NULL | NULL | 1 | ""
+73 | "C-b79a56258e" | 0 | "declaration" | 1 | 50 | 50 | 792 | 831 | "fixture.ClumpA" | NULL | NULL | NULL | 2 | ""
+74 | "C-b79a56258e" | 1 | "parameter" | 1 | 50 | 50 | 804 | 809 | "0:int" | "integer" | 1 | NULL | 2 | ""
+75 | "C-b79a56258e" | 2 | "parameter" | 1 | 50 | 50 | 811 | 819 | "1:string" | "integer" | 1 | NULL | 2 | ""
+76 | "C-b79a56258e" | 3 | "parameter" | 1 | 50 | 50 | 821 | 827 | "2:bool" | "integer" | 1 | NULL | 2 | ""
+77 | "C-b79a56258e" | 4 | "declaration" | 1 | 51 | 51 | 832 | 871 | "fixture.ClumpB" | NULL | NULL | NULL | 3 | ""
+78 | "C-b79a56258e" | 5 | "parameter" | 1 | 51 | 51 | 844 | 849 | "0:int" | "integer" | 1 | NULL | 3 | ""
+79 | "C-b79a56258e" | 6 | "parameter" | 1 | 51 | 51 | 851 | 859 | "1:string" | "integer" | 1 | NULL | 3 | ""
+80 | "C-b79a56258e" | 7 | "parameter" | 1 | 51 | 51 | 861 | 867 | "2:bool" | "integer" | 1 | NULL | 3 | ""
+81 | "C-b79a56258e" | 8 | "declaration" | 1 | 52 | 52 | 872 | 911 | "fixture.ClumpC" | NULL | NULL | NULL | 4 | ""
+82 | "C-b79a56258e" | 9 | "parameter" | 1 | 52 | 52 | 884 | 889 | "0:int" | "integer" | 1 | NULL | 4 | ""
+83 | "C-b79a56258e" | 10 | "parameter" | 1 | 52 | 52 | 891 | 899 | "1:string" | "integer" | 1 | NULL | 4 | ""
+84 | "C-b79a56258e" | 11 | "parameter" | 1 | 52 | 52 | 901 | 907 | "2:bool" | "integer" | 1 | NULL | 4 | ""
+85 | "C-5522b4859c" | 0 | "declaration" | 1 | 53 | 56 | 912 | 967 | "fixture.Parent" | NULL | NULL | NULL | 9 | ""
+86 | "C-5522b4859c" | 1 | "metric-contribution" | 1 | 54 | 54 | 936 | 951 | "function-lines" | "integer" | 1 | NULL | 9 | ""
+87 | "C-5522b4859c" | 2 | "helper-call" | 1 | 54 | 54 | 937 | 950 | "fixture.stepOne" | NULL | NULL | NULL | 9 | ""
+88 | "C-5522b4859c" | 3 | "parameter" | 1 | 54 | 54 | 945 | 946 | "fixture.Parent:a@924" | NULL | NULL | NULL | 9 | ""
+89 | "C-5522b4859c" | 4 | "parameter" | 1 | 54 | 54 | 948 | 949 | "fixture.Parent:b@927" | NULL | NULL | NULL | 9 | ""
+90 | "C-5522b4859c" | 5 | "metric-contribution" | 1 | 55 | 55 | 951 | 966 | "function-lines" | "integer" | 1 | NULL | 9 | ""
+91 | "C-5522b4859c" | 6 | "helper-call" | 1 | 55 | 55 | 952 | 965 | "fixture.stepTwo" | NULL | NULL | NULL | 9 | ""
+92 | "C-5522b4859c" | 7 | "parameter" | 1 | 55 | 55 | 960 | 961 | "fixture.Parent:a@924" | NULL | NULL | NULL | 9 | ""
+93 | "C-5522b4859c" | 8 | "parameter" | 1 | 55 | 55 | 963 | 964 | "fixture.Parent:b@927" | NULL | NULL | NULL | 9 | ""
+94 | "C-5522b4859c" | 9 | "declaration" | 1 | 57 | 64 | 968 | 1090 | "fixture.stepOne" | NULL | NULL | NULL | 10 | ""
+95 | "C-5522b4859c" | 10 | "metric-contribution" | 1 | 58 | 58 | 993 | 1009 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
+96 | "C-5522b4859c" | 11 | "dependency-inventory" | 1 | 58 | 58 | 994 | 1008 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
+97 | "C-5522b4859c" | 12 | "dependency-inventory" | 1 | 58 | 58 | 994 | 1008 | "type:error" | NULL | NULL | NULL | 10 | ""
+98 | "C-5522b4859c" | 13 | "dependency" | 1 | 58 | 58 | 998 | 1005 | "package:fmt" | NULL | NULL | NULL | 10 | ""
+99 | "C-5522b4859c" | 14 | "metric-contribution" | 1 | 59 | 59 | 1009 | 1025 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
+100 | "C-5522b4859c" | 15 | "dependency-inventory" | 1 | 59 | 59 | 1010 | 1024 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
+101 | "C-5522b4859c" | 16 | "dependency-inventory" | 1 | 59 | 59 | 1010 | 1024 | "type:error" | NULL | NULL | NULL | 10 | ""
+102 | "C-5522b4859c" | 17 | "dependency" | 1 | 59 | 59 | 1014 | 1021 | "package:fmt" | NULL | NULL | NULL | 10 | ""
+103 | "C-5522b4859c" | 18 | "metric-contribution" | 1 | 60 | 60 | 1025 | 1041 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
+104 | "C-5522b4859c" | 19 | "dependency-inventory" | 1 | 60 | 60 | 1026 | 1040 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
+105 | "C-5522b4859c" | 20 | "dependency-inventory" | 1 | 60 | 60 | 1026 | 1040 | "type:error" | NULL | NULL | NULL | 10 | ""
+106 | "C-5522b4859c" | 21 | "dependency" | 1 | 60 | 60 | 1030 | 1037 | "package:fmt" | NULL | NULL | NULL | 10 | ""
+107 | "C-5522b4859c" | 22 | "metric-contribution" | 1 | 61 | 61 | 1041 | 1057 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
+108 | "C-5522b4859c" | 23 | "dependency-inventory" | 1 | 61 | 61 | 1042 | 1056 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
+109 | "C-5522b4859c" | 24 | "dependency-inventory" | 1 | 61 | 61 | 1042 | 1056 | "type:error" | NULL | NULL | NULL | 10 | ""
+110 | "C-5522b4859c" | 25 | "dependency" | 1 | 61 | 61 | 1046 | 1053 | "package:fmt" | NULL | NULL | NULL | 10 | ""
+111 | "C-5522b4859c" | 26 | "metric-contribution" | 1 | 62 | 62 | 1057 | 1073 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
+112 | "C-5522b4859c" | 27 | "dependency-inventory" | 1 | 62 | 62 | 1058 | 1072 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
+113 | "C-5522b4859c" | 28 | "dependency-inventory" | 1 | 62 | 62 | 1058 | 1072 | "type:error" | NULL | NULL | NULL | 10 | ""
+114 | "C-5522b4859c" | 29 | "dependency" | 1 | 62 | 62 | 1062 | 1069 | "package:fmt" | NULL | NULL | NULL | 10 | ""
+115 | "C-5522b4859c" | 30 | "metric-contribution" | 1 | 63 | 63 | 1073 | 1089 | "expanded-lines" | "integer" | 1 | NULL | 10 | ""
+116 | "C-5522b4859c" | 31 | "dependency-inventory" | 1 | 63 | 63 | 1074 | 1088 | "interface:interface{}" | NULL | NULL | NULL | 10 | ""
+117 | "C-5522b4859c" | 32 | "dependency-inventory" | 1 | 63 | 63 | 1074 | 1088 | "type:error" | NULL | NULL | NULL | 10 | ""
+118 | "C-5522b4859c" | 33 | "dependency" | 1 | 63 | 63 | 1078 | 1085 | "package:fmt" | NULL | NULL | NULL | 10 | ""
+119 | "C-5522b4859c" | 34 | "declaration" | 1 | 65 | 72 | 1091 | 1213 | "fixture.stepTwo" | NULL | NULL | NULL | 11 | ""
+120 | "C-5522b4859c" | 35 | "metric-contribution" | 1 | 66 | 66 | 1116 | 1132 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
+121 | "C-5522b4859c" | 36 | "dependency-inventory" | 1 | 66 | 66 | 1117 | 1131 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
+122 | "C-5522b4859c" | 37 | "dependency-inventory" | 1 | 66 | 66 | 1117 | 1131 | "type:error" | NULL | NULL | NULL | 11 | ""
+123 | "C-5522b4859c" | 38 | "dependency" | 1 | 66 | 66 | 1121 | 1128 | "package:fmt" | NULL | NULL | NULL | 11 | ""
+124 | "C-5522b4859c" | 39 | "metric-contribution" | 1 | 67 | 67 | 1132 | 1148 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
+125 | "C-5522b4859c" | 40 | "dependency-inventory" | 1 | 67 | 67 | 1133 | 1147 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
+126 | "C-5522b4859c" | 41 | "dependency-inventory" | 1 | 67 | 67 | 1133 | 1147 | "type:error" | NULL | NULL | NULL | 11 | ""
+127 | "C-5522b4859c" | 42 | "dependency" | 1 | 67 | 67 | 1137 | 1144 | "package:fmt" | NULL | NULL | NULL | 11 | ""
+128 | "C-5522b4859c" | 43 | "metric-contribution" | 1 | 68 | 68 | 1148 | 1164 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
+129 | "C-5522b4859c" | 44 | "dependency-inventory" | 1 | 68 | 68 | 1149 | 1163 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
+130 | "C-5522b4859c" | 45 | "dependency-inventory" | 1 | 68 | 68 | 1149 | 1163 | "type:error" | NULL | NULL | NULL | 11 | ""
+131 | "C-5522b4859c" | 46 | "dependency" | 1 | 68 | 68 | 1153 | 1160 | "package:fmt" | NULL | NULL | NULL | 11 | ""
+132 | "C-5522b4859c" | 47 | "metric-contribution" | 1 | 69 | 69 | 1164 | 1180 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
+133 | "C-5522b4859c" | 48 | "dependency-inventory" | 1 | 69 | 69 | 1165 | 1179 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
+134 | "C-5522b4859c" | 49 | "dependency-inventory" | 1 | 69 | 69 | 1165 | 1179 | "type:error" | NULL | NULL | NULL | 11 | ""
+135 | "C-5522b4859c" | 50 | "dependency" | 1 | 69 | 69 | 1169 | 1176 | "package:fmt" | NULL | NULL | NULL | 11 | ""
+136 | "C-5522b4859c" | 51 | "metric-contribution" | 1 | 70 | 70 | 1180 | 1196 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
+137 | "C-5522b4859c" | 52 | "dependency-inventory" | 1 | 70 | 70 | 1181 | 1195 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
+138 | "C-5522b4859c" | 53 | "dependency-inventory" | 1 | 70 | 70 | 1181 | 1195 | "type:error" | NULL | NULL | NULL | 11 | ""
+139 | "C-5522b4859c" | 54 | "dependency" | 1 | 70 | 70 | 1185 | 1192 | "package:fmt" | NULL | NULL | NULL | 11 | ""
+140 | "C-5522b4859c" | 55 | "metric-contribution" | 1 | 71 | 71 | 1196 | 1212 | "expanded-lines" | "integer" | 1 | NULL | 11 | ""
+141 | "C-5522b4859c" | 56 | "dependency-inventory" | 1 | 71 | 71 | 1197 | 1211 | "interface:interface{}" | NULL | NULL | NULL | 11 | ""
+142 | "C-5522b4859c" | 57 | "dependency-inventory" | 1 | 71 | 71 | 1197 | 1211 | "type:error" | NULL | NULL | NULL | 11 | ""
+143 | "C-5522b4859c" | 58 | "dependency" | 1 | 71 | 71 | 1201 | 1208 | "package:fmt" | NULL | NULL | NULL | 11 | ""
+144 | "C-885c8a146f" | 0 | "parameter" | 1 | 53 | 53 | 924 | 932 | "0:int" | "integer" | 2 | NULL | 9 | ""
+145 | "C-885c8a146f" | 1 | "parameter" | 1 | 53 | 53 | 924 | 932 | "1:int" | "integer" | 2 | NULL | 9 | ""
+146 | "C-885c8a146f" | 2 | "declaration" | 1 | 53 | 56 | 912 | 967 | "fixture.Parent" | NULL | NULL | NULL | 9 | ""
+147 | "C-4118706d73" | 0 | "parameter" | 1 | 57 | 57 | 981 | 989 | "0:int" | "integer" | 2 | NULL | 10 | ""
+148 | "C-4118706d73" | 1 | "parameter" | 1 | 57 | 57 | 981 | 989 | "1:int" | "integer" | 2 | NULL | 10 | ""
+149 | "C-4118706d73" | 2 | "declaration" | 1 | 57 | 64 | 968 | 1090 | "fixture.stepOne" | NULL | NULL | NULL | 10 | ""
+150 | "C-6ff1db59b8" | 0 | "parameter" | 1 | 65 | 65 | 1104 | 1112 | "0:int" | "integer" | 2 | NULL | 11 | ""
+151 | "C-6ff1db59b8" | 1 | "parameter" | 1 | 65 | 65 | 1104 | 1112 | "1:int" | "integer" | 2 | NULL | 11 | ""
+152 | "C-6ff1db59b8" | 2 | "declaration" | 1 | 65 | 72 | 1091 | 1213 | "fixture.stepTwo" | NULL | NULL | NULL | 11 | ""
+153 | "C-bd6e66f9ad" | 0 | "prose-comment" | 2 | 3 | 3 | 17 | 82 | "fixture.<package-clause>" | "integer" | 1 | NULL | 12 | ""
+154 | "C-b06ec7d1d9" | 0 | "declaration" | 3 | 16 | 27 | 305 | 505 | "fixture.Deliver" | NULL | NULL | NULL | 13 | ""
+155 | "C-b06ec7d1d9" | 1 | "role-selection" | 3 | 18 | 22 | 358 | 418 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
+156 | "C-b06ec7d1d9" | 2 | "selection-decision" | 3 | 18 | 22 | 358 | 418 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
+157 | "C-b06ec7d1d9" | 3 | "role-origin" | 3 | 19 | 19 | 380 | 387 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
+158 | "C-b06ec7d1d9" | 4 | "selection-origin" | 3 | 19 | 19 | 380 | 387 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
+159 | "C-b06ec7d1d9" | 5 | "role-origin" | 3 | 21 | 21 | 409 | 415 | "*fixture.SMS" | NULL | NULL | NULL | 13 | ""
+160 | "C-b06ec7d1d9" | 6 | "selection-origin" | 3 | 21 | 21 | 409 | 415 | "fixture.SMS" | NULL | NULL | NULL | 13 | ""
+161 | "C-b06ec7d1d9" | 7 | "selection-flow" | 3 | 23 | 23 | 420 | 438 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
+162 | "C-b06ec7d1d9" | 8 | "selection-flow" | 3 | 24 | 24 | 440 | 458 | "fixture.Sender" | NULL | NULL | NULL | 13 | ""
+163 | "C-b06ec7d1d9" | 9 | "role-message" | 3 | 25 | 25 | 460 | 480 | "*fixture.SMS" | NULL | NULL | NULL | 13 | ""
+164 | "C-b06ec7d1d9" | 10 | "role-message" | 3 | 25 | 25 | 460 | 480 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
+165 | "C-b06ec7d1d9" | 11 | "selected-message" | 3 | 25 | 25 | 460 | 480 | "Send(string) error" | NULL | NULL | NULL | 13 | ""
+166 | "C-b06ec7d1d9" | 12 | "role-message" | 3 | 26 | 26 | 489 | 503 | "*fixture.SMS" | NULL | NULL | NULL | 13 | ""
+167 | "C-b06ec7d1d9" | 13 | "role-message" | 3 | 26 | 26 | 489 | 503 | "fixture.Email" | NULL | NULL | NULL | 13 | ""
+168 | "C-b06ec7d1d9" | 14 | "selected-message" | 3 | 26 | 26 | 489 | 503 | "Close() error" | NULL | NULL | NULL | 13 | ""
+169 | "C-82bc134f4f" | 0 | "variant-decision" | 4 | 11 | 16 | 143 | 235 | "value:fixture.SourceKind" | NULL | NULL | NULL | 15 | ""
+170 | "C-82bc134f4f" | 1 | "variant-arm" | 4 | 12 | 12 | 163 | 166 | "value:fixture.SourceKind=\"rss\"" | NULL | NULL | NULL | 15 | "RSS"
+171 | "C-82bc134f4f" | 2 | "variant-arm" | 4 | 14 | 14 | 197 | 204 | "value:fixture.SourceKind=\"reuters\"" | NULL | NULL | NULL | 15 | "Reuters"
+172 | "C-82bc134f4f" | 3 | "variant-arm" | 4 | 19 | 19 | 280 | 283 | "value:fixture.SourceKind=\"rss\"" | NULL | NULL | NULL | 14 | "RSS"
+173 | "C-82bc134f4f" | 4 | "variant-decision" | 4 | 19 | 23 | 269 | 366 | "value:fixture.SourceKind" | NULL | NULL | NULL | 14 | ""
+174 | "C-82bc134f4f" | 5 | "variant-arm" | 4 | 21 | 21 | 329 | 336 | "value:fixture.SourceKind=\"reuters\"" | NULL | NULL | NULL | 14 | "Reuters"
 
 [source_receiver_seeds] case_id | smell | verdict | role | declaration_id | receiver_type_id | type_key | symbol | path | start_line | end_line | start_offset | end_offset | sha256 | file_sha256 | ordinary_target | scope
 
@@ -875,7 +950,7 @@
 [stage_collectors] stage_id | ordinal | collector | issue_count
 
 [summary] failed | warned | suppressed
-11 | 0 | 0
+11 | 5 | 0
 
 [suppressions] id | ordinal | smell | symbol | file_id | line | justification | applied | case_id
 

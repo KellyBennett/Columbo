@@ -96,12 +96,12 @@ func checkFixture(t *testing.T, fixture string) []LeadCheck {
 	return checks
 }
 
-func TestLeadsThatNameACureClearTheirOwnCases(t *testing.T) {
+func TestLeadsProduceExpectedCureOutcomes(t *testing.T) {
 	want := map[string]map[string]LeadOutcome{
 		"fixtures/envy":     {"Consider moving cohesive behavior toward the owner": LeadCleared, "Review each qualifying foreign value": LeadNoRefactoring},
 		"fixtures/prose":    {"is narration. Delete it": LeadCleared, "is a constraint": LeadNoRefactoring},
 		"fixtures/variants": {"interchangeable role players": LeadCleared, "evaluate a visitor": LeadNoOperator, "Move behavior toward the object or role": LeadNoSite},
-		"fixtures/extract":  {"Look for cohesive responsibilities": LeadCleared, "Move behavior toward the object that owns": LeadNoSite},
+		"fixtures/extract":  {"Look for cohesive responsibilities": LeadConflict, "Move behavior toward the object that owns": LeadNoSite},
 	}
 	for fixture, leads := range want {
 		checks := checkFixture(t, fixture)
@@ -115,6 +115,9 @@ func TestLeadsThatNameACureClearTheirOwnCases(t *testing.T) {
 			for _, c := range checks {
 				if strings.Contains(c.Lead, fragment) {
 					found = true
+					if outcome == LeadConflict && !strings.Contains(c.Reason, "cleared target but added swappable-parameters") {
+						t.Errorf("%s: missing swappable-parameter conflict reason: %s", fixture, c.Reason)
+					}
 					if c.Outcome != outcome {
 						t.Errorf("%s: %q on %s was %s (%s), want %s", fixture, fragment, c.Case.Symbol, c.Outcome, c.Reason, outcome)
 					}

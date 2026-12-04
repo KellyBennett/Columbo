@@ -66,12 +66,17 @@ func (h *testHarness) TestSnapshotCanonicalCaseOrder() {
 var canonicalAllCases = []string{
 	"C-b10bccb46b|long-function|fixture.LongFunction",
 	"C-ad03ea5957|long-parameter-list|fixture.Parameters",
+	"C-113f30a244|swappable-parameters|fixture.Parameters",
 	"C-3d6d2adfd3|high-cognitive-complexity|fixture.Complex",
+	"C-5b05a58f43|swappable-parameters|fixture.Complex",
 	"C-4fb5041cb7|excessive-dependencies|fixture.Dependencies",
 	"C-cf8ec1ee12|long-parameter-list|fixture.Dependencies",
 	"C-4063b2b57c|feature-envy|fixture.(Own).Envy",
 	"C-b79a56258e|data-clump|fixture.ClumpA",
 	"C-5522b4859c|cosmetic-extraction|fixture.Parent",
+	"C-885c8a146f|swappable-parameters|fixture.Parent",
+	"C-4118706d73|swappable-parameters|fixture.stepOne",
+	"C-6ff1db59b8|swappable-parameters|fixture.stepTwo",
 	"C-bd6e66f9ad|prose-comment|fixture.<package-clause>",
 	"C-b06ec7d1d9|selection-use-coupling|fixture.Deliver",
 	"C-82bc134f4f|repeated-variant-decision|fixture.Fetch",
@@ -636,7 +641,7 @@ func TestCLIUnusedSuppressionWarning(t *testing.T) {
 	(&testHarness{T: t}).TestCLIUnusedSuppressionWarning()
 }
 func (t *testHarness) TestCLIUnusedSuppressionWarning() {
-	source := "package fixture\n// columbo:ignore long-parameter-list -- kept for compatibility review\nfunc F(a,b int){}\n"
+	source := "package fixture\n// columbo:ignore long-parameter-list -- kept for compatibility review\nfunc F(a int,b string){}\n"
 	dir := t.fixture(source)
 	outputDir := t.TempDir()
 	t.Setenv("TMPDIR", outputDir)

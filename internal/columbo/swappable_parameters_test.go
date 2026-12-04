@@ -1,60 +1,200 @@
 package columbo
 
 import (
+	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-func parameterListConfig() Config {
-	c := quiet()
-	c.Severity["long-parameter-list"] = "fail"
+func swappableConfig() Config {
+	c := Defaults()
+	c.History, c.Staged = false, false
+	for _, smell := range SmellIDs() {
+		c.Severity[smell] = "off"
+	}
+	c.Severity["swappable-parameters"] = "warn"
 	return c
 }
 
-func TestMultilineParameterFailuresCanBeSaved(t *testing.T) {
+func TestSwappableParametersReportShortSignaturesAndPairCounts(t *testing.T) {
 	h := &testHarness{T: t}
-	dir := h.fixture("package fixture\nfunc Transfer(a, b struct {\n Value int\n}, c bool, d string, e []byte) {}\n")
-	report, err := Analyze(dir, []string{"./..."}, parameterListConfig())
+	dir := h.fixture(`package fixture
+func Transfer(from, to string) {}
+func Place(x, y, z int, name, label string) {}
+`)
+	report, err := Analyze(dir, []string{"./..."}, swappableConfig())
 	require.NoError(t, err)
-	finding := h.one(report, "long-parameter-list")
-	require.Len(t, finding.Failures, 1)
-	require.Equal(t, "a struct { Value int }, b struct { Value int }", finding.Failures[0].Quote)
+	require.Len(t, report.Cases, 2)
+	require.Equal(t, Summary{Warned: 2}, report.Summary)
+	transfer, place := report.Cases[0], report.Cases[1]
+	require.Equal(t, "fixture.Transfer", transfer.Symbol)
+	require.Equal(t, "swappable-parameters", transfer.Smell)
+	require.Equal(t, "WARN", transfer.Verdict)
+	require.Len(t, transfer.Failures, 1)
+	failure := transfer.Failures[0]
+	require.Equal(t, "LC-4", failure.Check)
+	require.Equal(t, "Can two arguments of the same type be passed in each other's place?", failure.Ask)
+	require.Equal(t, "from string, to string", failure.Quote)
+	require.Equal(t, "Introduce Parameter Object, or a named type per role.", failure.Cure)
+	require.Equal(t, []any{"signature", "source.go", 2, 2}, []any{failure.Source.Kind, failure.Source.File, failure.Source.StartLine, failure.Source.EndLine})
+	require.Equal(t, 1, h.clueValue(transfer, "swappable-parameter-pairs"))
+	require.Equal(t, 4, h.clueValue(place, "swappable-parameter-pairs"))
+	require.Equal(t, []string{"x int, y int, z int", "name string, label string"}, []string{place.Failures[0].Quote, place.Failures[1].Quote})
+}
+
+func TestSwappableParametersUseCanonicalTypesAndExcludeReceivers(t *testing.T) {
+	h := &testHarness{T: t}
+	dir := h.fixture(`package fixture
+type From string
+type To string
+type Alias = From
+type Item struct{}
+func Distinct(from From, to To) {}
+func Aliases(from From, alias Alias) {}
+func Generic[T any](first, second T) {}
+func Different[T, U any](first T, second U) {}
+func (self *Item) Receiver(other *Item) {}
+func Variadic(first []int, rest ...int) {}
+func ElementAndSlice(first int, rest ...int) {}
+func Unnamed(int, int) {}
+func Blank(_, _ string) {}
+var Callback = func(first, second int) {}
+`)
+	report, err := Analyze(dir, []string{"./..."}, swappableConfig())
+	require.NoError(t, err)
+	got := []string{}
+	for _, c := range report.Cases {
+		got = append(got, c.Symbol)
+	}
+	require.Equal(t, []string{"fixture.Aliases", "fixture.Generic", "fixture.Variadic", "fixture.Unnamed", "fixture.Blank", "fixture.Callback"}, got)
+	require.Equal(t, "_1 int, _2 int", report.Cases[3].Failures[0].Quote)
+	require.Equal(t, "_1 string, _2 string", report.Cases[4].Failures[0].Quote)
+}
+
+func TestSwappableIdentityDoesNotDependOnLongParameterThreshold(t *testing.T) {
+	h := &testHarness{T: t}
+	dir := h.fixture("package fixture\nfunc Transfer(from, to string, count int, active bool) {}\n")
+	config := swappableConfig()
+	config.Severity["long-parameter-list"] = "fail"
+	before, err := Analyze(dir, []string{"./..."}, config)
+	require.NoError(t, err)
+	require.Len(t, before.Cases, 1)
+	h.write(dir, "source.go", "package fixture\nfunc Transfer(from, to string, count int, active bool, body []byte) {}\n")
+	after, err := Analyze(dir, []string{"./..."}, config)
+	require.NoError(t, err)
+	require.Len(t, after.Cases, 2)
+	pair := h.one(after, "swappable-parameters")
+	require.Equal(t, before.Cases[0].ID, pair.ID)
+	require.Equal(t, before.Cases[0].Failures[0].Quote, pair.Failures[0].Quote)
+	require.Empty(t, h.one(after, "long-parameter-list").Failures)
+	config.Counts["parameters"] = 20
+	below, err := Analyze(dir, []string{"./..."}, config)
+	require.NoError(t, err)
+	require.Equal(t, pair.ID, h.one(below, "swappable-parameters").ID)
+	config.Severity["long-parameter-list"] = "off"
+	disabled, err := Analyze(dir, []string{"./..."}, config)
+	require.NoError(t, err)
+	require.Equal(t, pair.ID, h.one(disabled, "swappable-parameters").ID)
+}
+
+func TestSwappableParametersRespectScopeAndIncludeCompositionRoots(t *testing.T) {
+	h := &testHarness{T: t}
+	dir := h.module(map[string]string{
+		"cmd/tool/main.go": "package main\nfunc transfer(from,to string) {}\nfunc main() {}\n",
+		"source.go":        "package fixture\nfunc Visible(from,to string) {}\n",
+		"excluded.go":      "package fixture\nfunc Excluded(from,to string) {}\n",
+		"generated.go":     "// Code generated by fixture. DO NOT EDIT.\npackage fixture\nfunc Generated(from,to string) {}\n",
+		"source_test.go":   "package fixture\nfunc TestOnly(from,to string) {}\n",
+	})
+	config := swappableConfig()
+	config.Exclude = append(config.Exclude, "excluded.go")
+	report, err := Analyze(dir, []string{"./..."}, config)
+	require.NoError(t, err)
+	got := []string{}
+	for _, c := range report.Cases {
+		got = append(got, c.Symbol)
+	}
+	require.Equal(t, []string{"fixture/cmd/tool.transfer", "fixture.Visible"}, got)
+}
+
+func TestSwappableParametersSupportSeverityAndJustifiedSuppression(t *testing.T) {
+	h := &testHarness{T: t}
+	dir := h.fixture(`package fixture
+//columbo:ignore swappable-parameters -- Maximum is symmetric in its inputs.
+func Max(a,b int) int { if a>b { return a };return b }
+func Transfer(from,to string) {}
+`)
+	require.Equal(t, "warn", Defaults().Severity["swappable-parameters"])
+	for _, severity := range []string{"warn", "fail", "off"} {
+		t.Run(severity, func(t *testing.T) {
+			configPath := filepath.Join(dir, "rule.yml")
+			require.NoError(t, os.WriteFile(configPath, []byte("severity:\n  swappable-parameters: "+severity+"\n"), 0600))
+			loaded, err := LoadConfig(configPath, true)
+			require.NoError(t, err)
+			config := swappableConfig()
+			config.Severity["swappable-parameters"] = loaded.Severity["swappable-parameters"]
+			report, err := Analyze(dir, []string{"./..."}, config)
+			require.NoError(t, err)
+			if severity == "off" {
+				require.Empty(t, report.Cases)
+				return
+			}
+			require.Len(t, report.Cases, 2)
+			require.True(t, report.Cases[0].Suppressed)
+			require.False(t, report.Cases[1].Suppressed)
+			if severity == "warn" {
+				require.Equal(t, Summary{Warned: 1, Suppressed: 1}, report.Summary)
+			} else {
+				require.Equal(t, Summary{Failed: 1, Suppressed: 1}, report.Summary)
+			}
+		})
+	}
+}
+
+func TestSwappableMultilineEvidenceSurvivesSnapshotRendering(t *testing.T) {
+	h := &testHarness{T: t}
+	dir := h.fixture("package fixture\nfunc Transfer(a,b struct {\n Value int\n}) {}\n")
+	report, err := Analyze(dir, []string{"./..."}, swappableConfig())
+	require.NoError(t, err)
+	require.Equal(t, "a struct { Value int }, b struct { Value int }", report.Cases[0].Failures[0].Quote)
 	path := filepath.Join(t.TempDir(), "report.sqlite")
 	require.NoError(t, WriteSnapshot(path, report, "test"))
 	snapshot, err := OpenSnapshot(path)
 	require.NoError(t, err)
-	require.NoError(t, snapshot.Close())
+	defer snapshot.Close()
+	summary, exitCode, err := RenderSnapshot(snapshot.Queries(), path)
+	require.NoError(t, err)
+	require.Zero(t, exitCode)
+	require.Contains(t, string(summary), "swappable-parameters: WARN")
+	require.Contains(t, string(summary), "a struct { Value int }, b struct { Value int }")
+	cases, err := snapshot.Queries().SummaryCases(context.Background())
+	require.NoError(t, err)
+	require.Len(t, cases, 1)
+	require.Equal(t, report.Cases[0].ID, cases[0].ID)
 }
 
-func TestLongParameterListNamesSameTypedParameters(t *testing.T) {
+func TestSwappableParametersPreservePrivateMemberTypeIdentity(t *testing.T) {
 	h := &testHarness{T: t}
-	dir := h.fixture("package fixture\ntype Money int\n\nfunc Transfer(from string,\n\tto string,\n\tamount Money,\n\tmemo []byte,\n\tat int64,\n) error {\n\treturn nil\n}\n")
-	c := h.one(h.investigate(dir, parameterListConfig()), "long-parameter-list")
-	require.Len(t, c.Failures, 1)
-	f := c.Failures[0]
-	require.Equal(t, "LC-4", f.Check)
-	require.Equal(t, "Can two arguments of the same type be passed in each other's place?", f.Ask)
-	require.Equal(t, "from string, to string", f.Quote)
-	require.Equal(t, "Introduce Parameter Object, or a named type per role.", f.Cure)
-	require.Equal(t, []any{"signature", "source.go", 4, 9}, []any{f.Source.Kind, f.Source.File, f.Source.StartLine, f.Source.EndLine})
-}
-
-func TestLongParameterListGivesOneFailurePerSameTypedGroup(t *testing.T) {
-	h := &testHarness{T: t}
-	dir := h.fixture("package fixture\nfunc Place(x, y, z int, name string, label string) {}\n")
-	c := h.one(h.investigate(dir, parameterListConfig()), "long-parameter-list")
-	quotes := []string{}
-	for _, f := range c.Failures {
-		quotes = append(quotes, f.Quote)
+	dir := h.module(map[string]string{
+		"a/types.go": "package a\ntype Row = struct{x int}\ntype Reader = interface{read()}\n",
+		"b/types.go": "package b\ntype Row = struct{x int}\ntype Reader = interface{read()}\n",
+		"source.go": `package fixture
+import("fixture/a";"fixture/b")
+type Alias = a.Row
+func DifferentRows(first a.Row, second b.Row) {}
+func DifferentReaders(first a.Reader, second b.Reader) {}
+func SameRows(first a.Row, second Alias) {}
+func SameReaders(first, second a.Reader) {}
+`,
+	})
+	report, err := Analyze(dir, []string{"./..."}, swappableConfig())
+	require.NoError(t, err)
+	got := []string{}
+	for _, c := range report.Cases {
+		got = append(got, c.Symbol)
 	}
-	require.Equal(t, []string{"x int, y int, z int", "name string, label string"}, quotes)
-}
-
-func TestLongParameterListWithDistinctTypesHasNoFailure(t *testing.T) {
-	h := &testHarness{T: t}
-	dir := h.fixture("package fixture\ntype ID string\nfunc Distinct(a int, b string, c bool, d ID, e []byte) {}\n")
-	c := h.one(h.investigate(dir, parameterListConfig()), "long-parameter-list")
-	require.Empty(t, c.Failures)
+	require.Equal(t, []string{"fixture.SameRows", "fixture.SameReaders"}, got)
 }

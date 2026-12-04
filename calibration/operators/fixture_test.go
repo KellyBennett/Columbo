@@ -99,14 +99,14 @@ func TestInlineKillsAtPredictedDoseAndSplitIsCosmetic(t *testing.T) {
 	}
 }
 
-func TestExtractFunctionCuresLongFunction(t *testing.T) {
+func TestExtractFunctionLeavesSwappableParameterConflict(t *testing.T) {
 	rows := runFixture(t, "extract", "extract-function")
 	if len(rows) == 0 {
 		t.Fatal("no cure mutants ran")
 	}
 	for _, r := range rows {
-		if r.Status != "killed" {
-			t.Errorf("dose %d: %s (%s)", r.Dose, r.Status, r.Reason)
+		if r.Status != "conflict" || !strings.Contains(r.Reason, "cleared target but added swappable-parameters@extract.summaryPart") {
+			t.Errorf("dose %d: %s (%s), want the extracted helper's swappable-parameter conflict", r.Dose, r.Status, r.Reason)
 		}
 	}
 }

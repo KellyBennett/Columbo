@@ -1,6 +1,5 @@
 CASE C-89406fe185 fixture.F source.go:2-2
   long-parameter-list: FAIL
-  failure: Can two arguments of the same type be passed in each other's place? source.go:2: a int, b int, c int, d int, e int Cure: Introduce Parameter Object, or a named type per role.
   parameters fixture.F: 5 (limit > 4)
 Warning history-unavailable :0: Git history unavailable; static analysis completed without history evidence.
 Columbo: 1 failed, 0 warned, 0 suppressed

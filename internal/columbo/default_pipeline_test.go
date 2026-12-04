@@ -92,8 +92,10 @@ func TestDefaultCLIAllowsExplicitDiagnosticProjection(t *testing.T) {
 			assert.Equal(t, tc.staged, scan.Staged != 0)
 			cases, err := q.SummaryCases(context.Background())
 			require.NoError(t, err)
-			require.Len(t, cases, 1)
+			require.Len(t, cases, 2)
 			assert.Equal(t, "FAIL", cases[0].Verdict)
+			assert.Equal(t, "swappable-parameters", cases[1].Smell)
+			assert.Equal(t, "WARN", cases[1].Verdict)
 			assert.Contains(t, stdout.String(), "Source evidence:")
 			assert.Equal(t, !tc.staged, strings.Contains(stdout.String(), "CASE "))
 			require.NoError(t, snapshot.Close())
@@ -205,8 +207,10 @@ func TestDefaultAnalysisOwnsConfigurationAndPackagePatterns(t *testing.T) {
 	patterns := []string{"."}
 	report, err := Analyze(root, patterns, config)
 	require.NoError(t, err)
-	require.Len(t, report.Cases, 1)
+	require.Len(t, report.Cases, 2)
 	assert.Equal(t, "FAIL", report.Cases[0].Verdict)
+	assert.Equal(t, "swappable-parameters", report.Cases[1].Smell)
+	assert.Equal(t, "WARN", report.Cases[1].Verdict)
 	config.Counts["parameters"] = 999
 	config.Severity["long-parameter-list"] = "off"
 	config.Ratios["feature-envy-ratio"] = 99

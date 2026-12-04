@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -349,7 +350,9 @@ class FeedbackTests(unittest.TestCase):
         add_failure(self.head, LONG_FUNCTION, 0, 14, "client := store.NewClient(cfg)")
         with columbo_snapshot.open_snapshot(self.head) as snapshot:
             failures = snapshot.failures(LONG_FUNCTION)
-            self.assertEqual(["LC-4"], [failure.check for failure in snapshot.failures(PARAMETERS)])
+            self.assertEqual([], snapshot.failures(PARAMETERS))
+            pair_case = next(case for case in self.cases().values() if case.smell == "swappable-parameters" and case.symbol == "fixture.Parameters")
+            self.assertEqual(["LC-4"], [failure.check for failure in snapshot.failures(pair_case.id)])
         self.assertEqual([("LC-1", 14, "client := store.NewClient(cfg)"), ("EC-2", 20, "second := build()")],
                          [(failure.check, failure.line, failure.quote) for failure in failures])
         self.assertEqual(("all.go", COLLABORATOR_ASK, "Inject Dependency."), (failures[0].path, failures[0].ask, failures[0].cure))
@@ -825,6 +828,97 @@ class GitHubClientTests(unittest.TestCase):
                 {"errors": [{"type": "FORBIDDEN", "message": "Resource not accessible by integration"}]})):
             with self.assertRaises(feedback.PermissionDenied):
                 client.graphql("mutation", {}, write=True)
+
+
+class SwappableParameterFeedbackTests(unittest.TestCase):
+    """Follow real source changes through the CLI, snapshots and feedback comparison."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.directory.cleanup)
+        cls.root = Path(cls.directory.name).resolve()
+        cls.binary = cls.root / "columbo"
+        repository = Path(__file__).resolve().parents[1]
+        subprocess.run(["go", "build", "-o", str(cls.binary), "./cmd/columbo"],
+                       cwd=repository, check=True, capture_output=True, text=True)
+
+    def snapshot(self, name, source):
+        root = self.root / self._testMethodName / name
+        root.mkdir(parents=True)
+        (root / "go.mod").write_text("module fixture\n\ngo 1.25.1\n")
+        (root / "source.go").write_text(source)
+        path = root.parent / f"{name}.sqlite"
+        run = subprocess.run([str(self.binary), "--staged=false", "--no-history",
+                              "--output", str(path), "./..."], cwd=root, text=True, capture_output=True)
+        self.assertIn(run.returncode, (0, 1), run.stderr)
+        return feedback.read_cases(path, ".")
+
+    @staticmethod
+    def pairs(cases):
+        return {key: case for key, case in cases.items() if case.smell == "swappable-parameters"}
+
+    @staticmethod
+    def duplicate_body(cutoff, factor):
+        return f""" total := len(items)
+ total += 3
+ total *= 2
+ total -= 4
+ total /= 2
+ for _, item := range items {{
+  if item > {cutoff} {{ total += item * {factor} }} else {{ total -= item }}
+ }}
+ if total < 0 {{ return -total }}
+ return total
+"""
+
+    def test_duplicate_cure_exposes_short_helper_until_its_roles_are_distinct(self):
+        before_source = ("package fixture\nfunc First(items []int) int {\n" + self.duplicate_body("7", "2") +
+                         "}\nfunc Second(items []int) int {\n" + self.duplicate_body("9", "3") + "}\n")
+        callers = "func First(items []int) int {answer := shared(items, 7, 2); return answer}\n" \
+                  "func Second(items []int) int {answer := shared(items, 9, 3); return answer}\n"
+        after_source = ("package fixture\n" + callers +
+                        "func shared(items []int, cutoff, factor int) int {\n" +
+                        self.duplicate_body("cutoff", "factor") + "}\n")
+        before = self.snapshot("before", before_source)
+        after = self.snapshot("after", after_source)
+        self.assertTrue(any(case.smell == "duplicate-code" for case in before.values()))
+        self.assertFalse(any(case.smell == "duplicate-code" for case in after.values()))
+        self.assertEqual({}, self.pairs(before))
+        findings = feedback.compare(before, after)
+        introduced = [finding for finding in findings if finding.case.smell == "swappable-parameters"]
+        self.assertEqual([("fixture.shared", feedback.Change.INTRODUCED)],
+                         [(finding.case.symbol, finding.change) for finding in introduced])
+        self.assertEqual(["LC-4"], [failure.check for failure in introduced[0].case.failures])
+        self.assertIn("cutoff int, factor int", feedback.render(introduced[0]))
+        named_source = ("package fixture\ntype Cutoff int\ntype Factor int\n" + callers +
+                        "func shared(items []int, cutoff Cutoff, factor Factor) int {\n" +
+                        self.duplicate_body("int(cutoff)", "int(factor)") + "}\n")
+        object_callers = callers.replace("shared(items, 7, 2)", "shared(items, Settings{Cutoff:7, Factor:2})") \
+                                 .replace("shared(items, 9, 3)", "shared(items, Settings{Cutoff:9, Factor:3})")
+        object_source = ("package fixture\ntype Settings struct{Cutoff, Factor int}\n" + object_callers +
+                         "func shared(items []int, settings Settings) int {\n" +
+                         self.duplicate_body("settings.Cutoff", "settings.Factor") + "}\n")
+        for name, source in (("named", named_source), ("object", object_source)):
+            with self.subTest(name=name):
+                fixed = self.snapshot(name, source)
+                self.assertEqual({}, self.pairs(fixed))
+                self.assertFalse(any(case.smell == "duplicate-code" for case in fixed.values()))
+
+    def test_crossing_the_long_list_limit_keeps_lc4_identity_and_only_more_pairs_worsen(self):
+        short = self.snapshot("short", "package fixture\nfunc Transfer(from,to string,count int,ready bool) {}\n")
+        long = self.snapshot("long", "package fixture\nfunc Transfer(from,to string,count int,ready bool,body []byte) {}\n")
+        more = self.snapshot("more", "package fixture\nfunc Transfer(from,to,memo string,count int,ready bool,body []byte) {}\n")
+        unchanged = self.snapshot("unchanged", "package fixture\n\nfunc Transfer(from,to string,count int,ready bool) {}\n")
+        self.assertEqual(set(self.pairs(short)), set(self.pairs(long)))
+        self.assertEqual([], feedback.compare(self.pairs(short), self.pairs(long)))
+        self.assertEqual([], feedback.compare(self.pairs(short), self.pairs(unchanged)))
+        findings = feedback.compare(self.pairs(long), self.pairs(more))
+        self.assertEqual([feedback.Change.WORSENED], [finding.change for finding in findings])
+        self.assertEqual(1, findings[0].base_limit.value)
+        self.assertEqual(3, findings[0].case.first_limit.value)
+        parameter_case = next(case for case in long.values() if case.smell == "long-parameter-list")
+        self.assertFalse(any(failure.check == "LC-4" for failure in parameter_case.failures))
 
 
 if __name__ == "__main__":

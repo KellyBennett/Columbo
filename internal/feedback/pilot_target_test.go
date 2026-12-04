@@ -21,8 +21,14 @@ func Audit(orgID string, sectionID string, termID string)  {}
 
 func TestTargetClassificationOnRealSnapshots(t *testing.T) {
 	baseline := analyzeSource(t, clumpBaseline)
-	require.Len(t, baseline, 1)
-	target := baseline[0]
+	targets := []AnalyzedCase{}
+	for _, finding := range baseline {
+		if finding.Smell == "data-clump" {
+			targets = append(targets, finding)
+		}
+	}
+	require.Len(t, targets, 1)
+	target := targets[0]
 	require.Equal(t, "data-clump", target.Smell)
 	require.Equal(t, 4.0, metricValue(t, target, "clump-occurrences"))
 	for _, test := range []struct {
