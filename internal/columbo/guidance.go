@@ -54,13 +54,9 @@ func misfactoringAvoids(smell string) []string {
 }
 
 var commentAdvice = advice{
-	why:       "Prose comments cannot reliably enforce behavior or prevent a future agent from undoing an intentional omission.",
-	diagnosis: "The file contains prose comments prohibited by policy; recognized machine directives are exempt. This proves a policy violation, not that the documented intent is unimportant.",
-	leads: []string{
-		"If a comment preserves an intentional omission or guards against a future fix, write a regression test that fails when the unwanted behavior is introduced. Comments are not a reliable enforcement mechanism.",
-		"Express intent through clear names, cohesive structure, and executable contracts; preserve useful design rationale in external documentation.",
-		"Remove obsolete explanations and commented-out code after preserving any required behavior in tests.",
-	},
+	why:       "A prose comment holds something that belongs elsewhere: provenance in the commit message, a rule in a type, name, guard or test, and narration nowhere, because the code already says it.",
+	diagnosis: "The file contains prose comments prohibited by policy; recognized machine directives are exempt. Each comment is listed with its kind and cure. This proves a policy violation, not that the documented intent is unimportant.",
+	leads:     commentLeads(),
 	avoid: []string{
 		"Deleting a comment that describes an untested invariant without first preserving that invariant in a regression test.",
 		"Disguising prose as a machine directive, generated code, or an unused string.",
