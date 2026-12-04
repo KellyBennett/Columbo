@@ -1,21 +1,14 @@
 package columbo
 
 import (
-	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 )
 
 const (
 	swappableCheck = "LC-4"
+	swappableAsk   = "Can two arguments of the same type be passed in each other's place?"
 	swappableCure  = "Introduce Parameter Object, or a named type per role."
-)
-
-var (
-	signatureSpace      = regexp.MustCompile(`\s+`)
-	signatureOpenParen  = regexp.MustCompile(`\(\s+`)
-	signatureCloseParen = regexp.MustCompile(`,?\s*\)`)
 )
 
 type sameTypedParameters struct {
@@ -26,7 +19,7 @@ type sameTypedParameters struct {
 func (d *declaration) swappableParameterFailures() []Failure {
 	failures := []Failure{}
 	for _, group := range d.sameTypedParameterGroups() {
-		failures = append(failures, Failure{Check: swappableCheck, Ask: group.ask(), Source: d.signatureReceipt(), Quote: d.signatureQuote(), Cure: swappableCure})
+		failures = append(failures, Failure{Check: swappableCheck, Ask: swappableAsk, Source: d.signatureReceipt(), Quote: group.quote(), Cure: swappableCure})
 	}
 	return failures
 }
@@ -49,27 +42,19 @@ func (d *declaration) sameTypedParameterGroups() []sameTypedParameters {
 	}
 	return out
 }
-func (g sameTypedParameters) ask() string {
-	quantifier := "all"
-	if len(g.names) == 2 {
-		quantifier = "both"
+func (g sameTypedParameters) quote() string {
+	members := make([]string, len(g.names))
+	for i, name := range g.names {
+		members[i] = name + " " + g.typeText
 	}
-	last := len(g.names) - 1
-	names := strings.Join(g.names[:last], ", ") + " and " + g.names[last]
-	return fmt.Sprintf("Can %s, %s `%s`, be passed in each other's place?", names, quantifier, g.typeText)
+	return strings.Join(members, ", ")
 }
 func (p parameter) displayName() string {
 	if p.obj.Name() == "" || p.obj.Name() == "_" {
-		return "parameter " + strconv.Itoa(p.index+1)
+		return "_" + strconv.Itoa(p.index+1)
 	}
-	return "`" + p.obj.Name() + "`"
+	return p.obj.Name()
 }
 func (d *declaration) signatureReceipt() Source {
 	return d.source("signature", d.syntax.span.Pos(), d.syntax.typ.End(), Detail{Subject: d.symbol, Value: nil, Nesting: nil})
-}
-func (d *declaration) signatureQuote() string {
-	text := d.file.textBetween(d.syntax.span.Pos(), d.syntax.typ.End())
-	text = signatureSpace.ReplaceAllString(text, " ")
-	text = signatureOpenParen.ReplaceAllString(text, "(")
-	return strings.TrimSpace(signatureCloseParen.ReplaceAllString(text, ")"))
 }

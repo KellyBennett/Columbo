@@ -19,8 +19,8 @@ func TestLongParameterListNamesSameTypedParameters(t *testing.T) {
 	require.Len(t, c.Failures, 1)
 	f := c.Failures[0]
 	require.Equal(t, "LC-4", f.Check)
-	require.Equal(t, "Can `from` and `to`, both `string`, be passed in each other's place?", f.Ask)
-	require.Equal(t, "func Transfer(from string, to string, amount Money, memo []byte, at int64) error", f.Quote)
+	require.Equal(t, "Can two arguments of the same type be passed in each other's place?", f.Ask)
+	require.Equal(t, "from string, to string", f.Quote)
 	require.Equal(t, "Introduce Parameter Object, or a named type per role.", f.Cure)
 	require.Equal(t, []any{"signature", "source.go", 4, 9}, []any{f.Source.Kind, f.Source.File, f.Source.StartLine, f.Source.EndLine})
 }
@@ -29,15 +29,11 @@ func TestLongParameterListGivesOneFailurePerSameTypedGroup(t *testing.T) {
 	h := &testHarness{T: t}
 	dir := h.fixture("package fixture\nfunc Place(x, y, z int, name string, label string) {}\n")
 	c := h.one(h.investigate(dir, parameterListConfig()), "long-parameter-list")
-	asks := []string{}
+	quotes := []string{}
 	for _, f := range c.Failures {
-		asks = append(asks, f.Ask)
-		require.Equal(t, "func Place(x, y, z int, name string, label string)", f.Quote)
+		quotes = append(quotes, f.Quote)
 	}
-	require.Equal(t, []string{
-		"Can `x`, `y` and `z`, all `int`, be passed in each other's place?",
-		"Can `name` and `label`, both `string`, be passed in each other's place?",
-	}, asks)
+	require.Equal(t, []string{"x int, y int, z int", "name string, label string"}, quotes)
 }
 
 func TestLongParameterListWithDistinctTypesHasNoFailure(t *testing.T) {
