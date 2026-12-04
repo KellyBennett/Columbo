@@ -485,7 +485,7 @@ func TestSQLiteRejectsMultilineFailureQuote(t *testing.T) {
 }
 func TestSQLiteReadsSnapshotsWrittenBeforeCaseFailures(t *testing.T) {
 	h := newSQLiteHarness(t)
-	h.writeVersion9()
+	h.writeHistoricalVersion(9)
 	reader, err := OpenSnapshot(h.path)
 	require.NoError(t, err)
 	defer reader.Close()
@@ -496,7 +496,7 @@ func TestSQLiteReadsSnapshotsWrittenBeforeCaseFailures(t *testing.T) {
 }
 func TestSQLiteRendersPopulatedVersion9Snapshot(t *testing.T) {
 	h := newSQLiteHarness(t)
-	h.writeVersion9()
+	h.writeHistoricalVersion(9)
 	h.mutation(`INSERT INTO files(id,path) VALUES (1,'source.go');
 INSERT INTO declarations(id,file_id,symbol,start_line,end_line,start_offset,end_offset) VALUES (1,1,'fixture.F',2,3,16,40);
 INSERT INTO cases(id,ordinal,primary_declaration_id,smell,verdict,suppressed,start_line,end_line,why,diagnosis)
@@ -509,13 +509,31 @@ VALUES ('C-v9',0,1,'long-function','FAIL',0,2,3,'long body','split responsibilit
 	require.Equal(t, 1, exitCode)
 	require.Contains(t, string(summary), "CASE C-v9 fixture.F source.go:2-3")
 }
-func (h *sqliteHarness) writeVersion9() {
+func TestSQLiteRendersPopulatedVersion10Snapshot(t *testing.T) {
+	h := newSQLiteHarness(t)
+	h.writeHistoricalVersion(10)
+	h.mutation(`INSERT INTO files(id,path) VALUES (1,'source.go');
+INSERT INTO declarations(id,file_id,symbol,start_line,end_line,start_offset,end_offset) VALUES (1,1,'fixture.F',2,3,16,40);
+INSERT INTO cases(id,ordinal,primary_declaration_id,smell,verdict,suppressed,start_line,end_line,why,diagnosis)
+VALUES ('C-v10',0,1,'long-function','WARN',0,2,3,'long body','split responsibilities');
+INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,start_offset,end_offset,quote,cure)
+VALUES ('C-v10',0,'LC-4','Can two arguments be swapped?','signature',1,2,2,16,30,'F(a, b int)','Introduce Parameter Object.');`)
+	reader, err := OpenSnapshot(h.path)
+	require.NoError(t, err)
+	defer reader.Close()
+	summary, exitCode, err := RenderSnapshot(reader.Queries(), h.path)
+	require.NoError(t, err)
+	require.Zero(t, exitCode)
+	require.Contains(t, string(summary), "CASE C-v10 fixture.F source.go:2-3")
+	require.Contains(t, string(summary), "F(a, b int)")
+}
+func (h *sqliteHarness) writeHistoricalVersion(version int) {
 	h.Helper()
-	schema, err := os.ReadFile("testdata/schema-v9.sql")
+	schema, err := os.ReadFile(fmt.Sprintf("testdata/schema-v%d.sql", version))
 	require.NoError(h.T, err)
 	db, err := openSnapshotDatabase(h.path, false)
 	require.NoError(h.T, err)
 	defer db.Close()
-	_, err = db.Exec(string(schema) + fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=9; INSERT INTO report(id,schema_version,columbo_version) VALUES (1,9,'v9');", SQLiteApplicationID))
+	_, err = db.Exec(string(schema) + fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=%d; INSERT INTO report(id,schema_version,columbo_version) VALUES (1,%d,'v%d');", SQLiteApplicationID, version, version, version))
 	require.NoError(h.T, err)
 }

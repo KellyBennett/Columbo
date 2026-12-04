@@ -57,7 +57,7 @@ func TestProseIsCaughtAStringConstantHidesItAndDeletionCures(t *testing.T) {
 	})
 }
 
-func TestDuplicateSurvivesRenamesAndDelegationCuresExactCopies(t *testing.T) {
+func TestDuplicateRenamesStillReportAndDelegationLeavesForwarder(t *testing.T) {
 	rows := runFixture(t, "dup", "duplicate-block", "rename-and-relabel", "delegate-duplicate")
 	expectRows(t, rows, []want{
 		{"duplicate-block", "example.com/dup.Score", 1, "killed"},
@@ -66,6 +66,11 @@ func TestDuplicateSurvivesRenamesAndDelegationCuresExactCopies(t *testing.T) {
 		{"duplicate-block", "example.com/dup.Kind", 1, "killed"},
 		{"rename-and-relabel", "example.com/dup.scoreDup", 1, "killed"},
 		{"rename-and-relabel", "example.com/dup.kindDup", 1, "killed"},
-		{"delegate-duplicate", "example.com/dup.Mean", 1, "killed"},
+		{"delegate-duplicate", "example.com/dup.Mean", 1, "conflict"},
 	})
+	for _, result := range rows {
+		if result.Operator == "delegate-duplicate" && result.Reason != "cleared target but added forwarding-function@dup.average" {
+			t.Errorf("delegation should expose its leftover wrapper: %s", result.Reason)
+		}
+	}
 }
