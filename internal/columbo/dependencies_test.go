@@ -45,11 +45,26 @@ func TestDependencyScoring(t *testing.T) {
 	}
 }
 func (s dependencyScenario) verify(h *testHarness) {
-	engine := h.loadDependencyFixture(h.fixture(s.source), quiet())
-	declaration := engine.declarations[0]
-	h.dependencyMeasurement(engine, declaration, s.want)
+	dir := h.fixture(s.source)
+	report, err := Analyze(dir, []string{"./..."}, quiet())
+	require.NoError(h.T, err)
+	require.Len(h.T, report.Declarations, 1)
+	scored, inventory := []string{}, []string{}
+	for _, dependency := range report.Declarations[0].Dependencies {
+		if dependency.Scored {
+			scored = append(scored, dependency.Identity)
+		} else {
+			inventory = append(inventory, dependency.Identity)
+		}
+	}
+	require.Equal(h.T, s.want, scored)
+	repeated, err := Analyze(dir, []string{"./..."}, quiet())
+	require.NoError(h.T, err)
+	require.Equal(h.T, report.Declarations, repeated.Declarations)
 	if s.name == "parser adapter" {
-		h.dependencyInventory(declaration)
+		for _, subject := range []string{"type:error", "interface:interface{}", "package:go/parser"} {
+			require.Contains(h.T, inventory, subject)
+		}
 	}
 }
 func (h *testHarness) loadDependencyFixture(dir string, config Config) *engine {

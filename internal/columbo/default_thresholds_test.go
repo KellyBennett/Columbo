@@ -1,6 +1,7 @@
 package columbo
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -31,7 +32,9 @@ import("fmt";"math";"os";"path/filepath";"sort";"strconv";"strings";"unicode")
 `
 	eight := h.investigate(h.fixture(imports+"func F(){"+eightPackages+"}\n"), defaultsWith(dependencySmell))
 	require.Zero(t, h.countCases(eight, dependencySmell), "eight dependencies with no failing check is not a case")
-	_, err := decodeConfig([]byte("thresholds:\n  dependencies: 7\n"), Defaults())
+	dir := t.TempDir()
+	h.write(dir, ".columbo.yml", "thresholds:\n  dependencies: 7\n")
+	_, err := LoadConfig(filepath.Join(dir, ".columbo.yml"), true)
 	require.ErrorContains(t, err, "unknown threshold dependencies")
 }
 

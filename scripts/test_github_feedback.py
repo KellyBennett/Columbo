@@ -3,6 +3,7 @@
 import contextlib
 import importlib.util
 import io
+import inspect
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 
 spec = importlib.util.spec_from_file_location("github_feedback", Path(__file__).with_name("github-feedback.py"))
 feedback = importlib.util.module_from_spec(spec)
@@ -134,6 +136,143 @@ class FakePullRequest:
 
 def patch_adding(*lines):
     return "\n".join(f"@@ -{line},0 +{line} @@\n+added" for line in lines)
+
+
+class PullRequestHTTPFixture:
+    """A small GitHub HTTP fixture for the comment operations used by feedback."""
+
+    def __init__(self, files, forbid_writes=False, reject_lines=False, forbid_resolve=False):
+        self.files = files
+        self.forbid_writes = forbid_writes
+        self.reject_lines = reject_lines
+        self.forbid_resolve = forbid_resolve
+        self.comments = {"pulls": {}, "issues": {}}
+        self.threads = {}
+        self.next_id = 1
+
+    def response(self, request, timeout):
+        path = urlsplit(request.full_url).path
+        method = request.get_method()
+        body = json.loads(request.data) if request.data else {}
+        if path == "/graphql":
+            result = self.graphql(request, body)
+        else:
+            result = self.rest(request, method, path, body)
+        response = io.BytesIO(json.dumps(result).encode())
+        response.headers = {}
+        return response
+
+    def rest(self, request, method, path, body):
+        parts = path.split("/")
+        area = parts[4]
+        if method == "GET":
+            return self.files if parts[-1] == "files" else list(self.comments[area].values())
+        if self.forbid_writes:
+            raise HTTPError(request.full_url, 403, "forbidden", {}, None)
+        if method == "PATCH":
+            comment = self.comments[area][int(parts[-1])]
+            comment["body"] = body["body"]
+            return comment
+        if "line" in body and self.reject_lines:
+            raise HTTPError(request.full_url, 422, "invalid line", {}, None)
+        comment = {"id": self.next_id, "body": body["body"]}
+        self.next_id += 1
+        if parts[-1] == "replies":
+            comment["in_reply_to_id"] = int(parts[-2])
+        elif area == "pulls":
+            if body["commit_id"] != HEAD_SHA or body["path"] != "source.go":
+                raise AssertionError("unexpected review target")
+            if "line" in body:
+                if body["line"] != 7 or body["side"] != "RIGHT":
+                    raise AssertionError("unexpected line target")
+            elif body["subject_type"] != "file":
+                raise AssertionError("missing file target")
+            self.threads[f"thread-{comment['id']}"] = {
+                "id": f"thread-{comment['id']}", "isResolved": False,
+                "comments": {"nodes": [{"databaseId": comment["id"]}]}}
+        self.comments[area][comment["id"]] = comment
+        return comment
+
+    def graphql(self, request, body):
+        query, variables = body["query"], body["variables"]
+        if query.startswith("mutation"):
+            if self.forbid_resolve:
+                return {"errors": [{"type": "FORBIDDEN", "message": "forbidden"}]}
+            self.threads[variables["id"]]["isResolved"] = "unresolveReviewThread" not in query
+            return {"data": {}}
+        if (variables["owner"], variables["name"], variables["number"]) != ("example", "repo", 7):
+            raise AssertionError("unexpected pull request")
+        return {"data": {"repository": {"pullRequest": {"reviewThreads": {
+            "nodes": list(self.threads.values()),
+            "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}}
+
+
+class PullRequestContractTests(unittest.TestCase):
+    operations = ("files", "review_comments", "issue_comments", "review_threads", "create_review_comment",
+                  "create_issue_comment", "edit_comment", "reply", "set_thread_resolved")
+
+    def test_fake_signatures_match_the_production_role(self):
+        for name in self.operations:
+            with self.subTest(operation=name):
+                self.assertEqual(inspect.signature(getattr(feedback.PullRequest, name)),
+                                 inspect.signature(getattr(FakePullRequest, name)))
+
+    @contextlib.contextmanager
+    def pull_request(self, implementation, **options):
+        files = [{"filename": "source.go", "patch": patch_adding(7)}]
+        if implementation == "fake":
+            yield FakePullRequest(files, **options)
+            return
+        fixture = PullRequestHTTPFixture(files, **options)
+        client = feedback.GitHubClient("test-token")
+        client.last_write = None
+        with patch.object(feedback, "urlopen", autospec=True, side_effect=fixture.response), \
+                patch.object(client, "sleep", autospec=True):
+            yield feedback.PullRequest(client, "example/repo", 7, HEAD_SHA)
+
+    def test_comment_lifecycle_has_the_same_public_behavior(self):
+        for implementation in ("fake", "production"):
+            with self.subTest(implementation=implementation), self.pull_request(implementation) as pr:
+                self.assertEqual([{"filename": "source.go", "patch": patch_adding(7)}], pr.files())
+                self.assertEqual([], pr.review_comments())
+                self.assertEqual([], pr.issue_comments())
+                self.assertEqual([], pr.review_threads())
+                line = pr.create_review_comment("line finding", "source.go", line=7)["id"]
+                file = pr.create_review_comment("file finding", "source.go")["id"]
+                issue = pr.create_issue_comment("fallback finding")["id"]
+                self.assertEqual({line: "line finding", file: "file finding"},
+                                 {item["id"]: item["body"] for item in pr.review_comments()})
+                self.assertEqual({issue: "fallback finding"},
+                                 {item["id"]: item["body"] for item in pr.issue_comments()})
+                pr.edit_comment(feedback.Kind.REVIEW, line, "updated line")
+                pr.edit_comment(feedback.Kind.ISSUE, issue, "updated fallback")
+                pr.reply(line, "cleared")
+                self.assertEqual(["cleared", "file finding", "updated line"],
+                                 sorted(item["body"] for item in pr.review_comments()))
+                self.assertEqual(["updated fallback"], [item["body"] for item in pr.issue_comments()])
+                threads = pr.review_threads()
+                self.assertEqual({line, file}, {thread["comments"]["nodes"][0]["databaseId"] for thread in threads})
+                thread = next(thread for thread in threads if thread["comments"]["nodes"][0]["databaseId"] == line)
+                self.assertFalse(thread["isResolved"])
+                pr.set_thread_resolved(thread["id"], True)
+                self.assertTrue(next(item for item in pr.review_threads() if item["id"] == thread["id"])["isResolved"])
+                pr.set_thread_resolved(thread["id"], False)
+                self.assertFalse(next(item for item in pr.review_threads() if item["id"] == thread["id"])["isResolved"])
+
+    def test_permission_and_line_errors_have_the_same_public_behavior(self):
+        for implementation in ("fake", "production"):
+            with self.subTest(implementation=implementation):
+                with self.pull_request(implementation, forbid_writes=True) as pr:
+                    with self.assertRaises(feedback.PermissionDenied):
+                        pr.create_issue_comment("finding")
+                with self.pull_request(implementation, reject_lines=True) as pr:
+                    with self.assertRaises(feedback.Unprocessable):
+                        pr.create_review_comment("finding", "source.go", line=7)
+                    self.assertIn("id", pr.create_review_comment("fallback", "source.go"))
+                with self.pull_request(implementation, forbid_resolve=True) as pr:
+                    pr.create_review_comment("finding", "source.go", line=7)
+                    with self.assertRaises(feedback.PermissionDenied):
+                        pr.set_thread_resolved(pr.review_threads()[0]["id"], True)
 
 
 class FeedbackTests(unittest.TestCase):

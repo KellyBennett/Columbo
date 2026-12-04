@@ -352,7 +352,7 @@ class PublisherTests(unittest.TestCase):
                 "--warning", "Columbo feedback skipped: the base commit could not be analyzed."]
         env = {"GITHUB_REPOSITORY": "example/repo", "GH_TOKEN": "token", "GITHUB_OUTPUT": ""}
         with patch.object(sys, "argv", argv), patch.dict(os.environ, env), \
-                patch.object(publisher, "urlopen", side_effect=lambda request, timeout: Response(request)):
+                patch.object(publisher, "urlopen", autospec=True, side_effect=lambda request, timeout: Response(request)):
             self.assertEqual(0, publisher.main())
         summary = sent[0]["output"]["summary"]
         self.assertTrue(summary.startswith("Columbo feedback skipped: the base commit could not be analyzed.\n\n"))
