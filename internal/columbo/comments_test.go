@@ -153,3 +153,62 @@ func TestCommentDefaultAndStableIdentity(t *testing.T) {
 	require.Equal(t, first.ID, second.ID)
 	require.NotEqual(t, first.StartLine, second.StartLine)
 }
+
+type triaged struct{ Check, Ask, Quote, Cure string }
+
+func commentFailures(t *testing.T, source string, tests string) []triaged {
+	t.Helper()
+	h := &testHarness{T: t}
+	dir := h.fixture(source)
+	if tests != "" {
+		h.write(dir, "source_test.go", tests)
+	}
+	cfg := quiet()
+	cfg.Severity[commentSmell] = "fail"
+	got := []triaged{}
+	for _, f := range h.one(h.investigate(dir, cfg), commentSmell).Failures {
+		require.Equal(t, "source.go", f.Source.File)
+		got = append(got, triaged{f.Check, f.Ask, f.Quote, f.Cure})
+	}
+	return got
+}
+
+const (
+	provenanceAsk = "Does this comment record history the commit message should carry?"
+	constraintAsk = "Is this rule enforced by the code rather than stated beside it?"
+	narrationAsk  = "Does this comment say something the code cannot?"
+	carryIt       = "Carry it in a type, name or guard, with a test."
+)
+
+func TestEachProseCommentIsTriagedByKind(t *testing.T) {
+	source := "package fixture\n" +
+		"// Added for PAY-482 after the outage.\nvar A int\n" +
+		"// Ported from ledger/post.go:118.\nvar B int\n" +
+		"// Rewritten on 2026-03-14.\nvar C int\n" +
+		"/* Limit must stay below 10.\n   Raised by ops. */\nvar Limit = 9\n" +
+		"// Hashes with SHA-256 and writes UTF-8.\nvar D int\n" +
+		"var E int   // counts the retries\n"
+	require.Equal(t, []triaged{
+		{"PC-1", provenanceAsk, "// Added for PAY-482 after the outage.", "Delete it. The commit message carries provenance."},
+		{"PC-1", provenanceAsk, "// Ported from ledger/post.go:118.", "Delete it. The commit message carries provenance."},
+		{"PC-1", provenanceAsk, "// Rewritten on 2026-03-14.", "Delete it. The commit message carries provenance."},
+		{"PC-2", constraintAsk, "/* Limit must stay below 10.", carryIt},
+		{"PC-3", narrationAsk, "// Hashes with SHA-256 and writes UTF-8.", "Delete it."},
+		{"PC-3", narrationAsk, "// counts the retries", "Delete it."},
+	}, commentFailures(t, source, ""))
+}
+
+func TestAConstraintCitingProvenanceIsAConstraint(t *testing.T) {
+	got := commentFailures(t, "package fixture\n// Never retry here; see PAY-482.\nvar A int\n", "")
+	require.Equal(t, []triaged{{"PC-2", constraintAsk, "// Never retry here; see PAY-482.", carryIt}}, got)
+}
+
+func TestAConstraintAPackageTestPinsNamesTheTest(t *testing.T) {
+	source := "package fixture\n// Limit must stay below 10.\nvar Limit = 9\n// Retries only once.\nvar Retries = 1\n"
+	tests := "package fixture\nimport \"testing\"\nfunc helper() int { return Retries }\n" +
+		"func TestLimitStaysSmall(t *testing.T) { if Limit >= 10 { t.Fatal(Limit) } }\n"
+	require.Equal(t, []triaged{
+		{"PC-2", constraintAsk, "// Limit must stay below 10.", "Delete it. TestLimitStaysSmall already pins it."},
+		{"PC-2", constraintAsk, "// Retries only once.", carryIt},
+	}, commentFailures(t, source, tests))
+}

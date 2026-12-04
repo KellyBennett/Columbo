@@ -41,6 +41,7 @@
 "C-cf8ec1ee12" | 6 | "primary"
 
 [case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+"C-bd6e66f9ad" | 0 | "PC-3" | "Does this comment say something the code cannot?" | "prose-comment" | 2 | 3 | 3 | 17 | 82 | "// This intentional omission needs an executable regression test." | "Delete it."
 
 [case_guidance] case_id | kind | ordinal | item
 "C-3d6d2adfd3" | "avoid" | 0 | "Moving the same decision tree into trivial helpers solely to hide its score."
