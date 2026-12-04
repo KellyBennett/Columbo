@@ -107,7 +107,7 @@ func (a *engine) envy(d *declaration) error {
 }
 func (c *accessCollection) caseFor(a *engine) (*Case, error) {
 	qualifying := c.qualifying(a.config)
-	if len(qualifying) == 0 {
+	if len(qualifying) == 0 || c.declaration.fieldMapping().mapper {
 		return nil, nil
 	}
 	report, err := a.newCase(c.declaration, "feature-envy", "")

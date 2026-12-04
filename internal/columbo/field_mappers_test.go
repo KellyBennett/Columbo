@@ -1,0 +1,86 @@
+package columbo
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+const mapperPrelude = `package fixture
+
+import (
+	"strconv"
+	"time"
+)
+
+type Row struct {
+	ID        int64
+	OwnerID   *int64
+	Name      string
+	Email     string
+	CreatedAt time.Time
+	Status    string
+	Age       int
+	Suspended bool
+}
+
+type Account struct {
+	ID       string
+	OwnerID  string
+	Name     string
+	Email    string
+	Created  time.Time
+	Tags     []string
+	Eligible bool
+}
+`
+
+const literalMapper = `func toAccount(r Row) Account {
+	owner := ""
+	if r.OwnerID != nil {
+		owner = strconv.FormatInt(*r.OwnerID, 10)
+	}
+	return Account{
+		ID:      strconv.FormatInt(r.ID, 10),
+		OwnerID: owner,
+		Name:    r.Name,
+		Email:   r.Email,
+		Created: r.CreatedAt.UTC(),
+		Tags:    []string{},ELIGIBLE
+	}
+}
+`
+
+const assignedMapper = `func toAccount(r Row) *Account {
+	account := Account{
+		ID:      strconv.FormatInt(r.ID, 10),
+		Name:    r.Name,
+		Email:   r.Email,
+		Created: r.CreatedAt.UTC(),
+		Tags:    []string{},
+	}
+	if r.OwnerID != nil {
+		account.OwnerID = strconv.FormatInt(*r.OwnerID, 10)
+	}
+	return &account
+}
+`
+
+func TestFeatureEnvySkipsFieldMappers(t *testing.T) {
+	eligibility := "\n\t\tEligible: r.Status == \"active\" && r.Age >= 18 && !r.Suspended,"
+	for _, x := range []struct {
+		name, mapper string
+		want         []string
+	}{
+		{"row-to-domain-mapper-passes", strings.Replace(literalMapper, "ELIGIBLE", "", 1), []string{}},
+		{"mapper-assigning-after-the-literal-passes", assignedMapper, []string{}},
+		{"eligibility-from-three-fields-fails", strings.Replace(literalMapper, "ELIGIBLE", eligibility, 1), []string{"feature-envy fixture.toAccount"}},
+	} {
+		t.Run(x.name, func(raw *testing.T) {
+			h := &testHarness{T: raw}
+			r := h.investigate(h.fixture(mapperPrelude+x.mapper), scopeConfig("feature-envy"))
+			require.ElementsMatch(raw, x.want, smellsOf(r))
+		})
+	}
+}
