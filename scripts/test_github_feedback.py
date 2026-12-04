@@ -189,7 +189,7 @@ class FeedbackTests(unittest.TestCase):
         add_failure(self.head, LONG_FUNCTION, 0, 14, "client := store.NewClient(cfg)")
         with columbo_snapshot.open_snapshot(self.head) as snapshot:
             failures = snapshot.failures(LONG_FUNCTION)
-            self.assertEqual([], snapshot.failures(PARAMETERS))
+            self.assertEqual(["LC-4"], [failure.check for failure in snapshot.failures(PARAMETERS)])
         self.assertEqual([("LC-1", 14, "client := store.NewClient(cfg)"), ("EC-2", 20, "second := build()")],
                          [(failure.check, failure.line, failure.quote) for failure in failures])
         self.assertEqual(("all.go", COLLABORATOR_ASK, "Inject Dependency."), (failures[0].path, failures[0].ask, failures[0].cure))

@@ -11,7 +11,7 @@ const commentSmell = "prose-comment"
 func (a *engine) comments() error {
 	pins := testPinIndex{}
 	for _, f := range a.files {
-		if f.included {
+		if a.takesPart(f, commentSmell) {
 			if err := a.commentCase(f, pins); err != nil {
 				return err
 			}
