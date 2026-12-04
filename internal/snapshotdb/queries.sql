@@ -90,6 +90,10 @@ JOIN files f ON f.id=d.file_id ORDER BY cd.case_id,f.path,d.symbol,cd.role;
 SELECT f.path,s.line,s.justification FROM suppressions s
 JOIN files f ON f.id=s.file_id WHERE s.case_id=? ORDER BY s.ordinal;
 
+-- name: SummaryFailures :many
+SELECT x.ask,f.path,x.start_line,x.quote,x.cure FROM case_failures x
+JOIN files f ON f.id=x.file_id WHERE x.case_id=? ORDER BY x.ordinal;
+
 -- name: SummaryMetrics :many
 SELECT kind,subject,numeric_value,limit_value,operator FROM clues
 WHERE case_id=? AND numeric_value IS NOT NULL ORDER BY ordinal;

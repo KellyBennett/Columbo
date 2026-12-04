@@ -9,6 +9,7 @@ CASE C-3d6d2adfd3 fixture.Complex all.go:28-38
   cognitive-complexity fixture.Complex: 10 (limit > 7)
 CASE C-4fb5041cb7 fixture.Dependencies all.go:39-42
   excessive-dependencies: FAIL
+  failure: Is the collaborator received rather than built? all.go:40: sql.Open("driver", "dsn") Cure: Inject Dependency.
 CASE C-cf8ec1ee12 fixture.Dependencies all.go:39-42
   long-parameter-list: FAIL
   parameters fixture.Dependencies: 8 (limit > 4)

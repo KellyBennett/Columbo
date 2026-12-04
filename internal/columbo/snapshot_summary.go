@@ -77,7 +77,7 @@ func (r *snapshotRenderer) cases() error {
 }
 func (r *snapshotRenderer) caseEntry(c summaryCase) error {
 	c.writeHeader(r)
-	for _, stage := range []func(string) error{r.suppressions, r.metrics, r.duplicateFragments, r.clueSets, r.variantDecisions, r.selectionReceipts, r.policyReviews} {
+	for _, stage := range []func(string) error{r.suppressions, r.failures, r.metrics, r.duplicateFragments, r.clueSets, r.variantDecisions, r.selectionReceipts, r.policyReviews} {
 		if err := stage(c.ID); err != nil {
 			return err
 		}
@@ -101,6 +101,17 @@ func (r *snapshotRenderer) suppressions(id string) error {
 	}
 	for _, entry := range entries {
 		r.emit("  suppression %s:%d: %s\n", entry.Path, entry.Line, entry.Justification)
+	}
+	return nil
+}
+
+func (r *snapshotRenderer) failures(id string) error {
+	entries, err := r.queries.SummaryFailures(context.Background(), snapshotdb.SummaryFailuresParams{CaseID: id})
+	if err != nil {
+		return err
+	}
+	for _, f := range entries {
+		r.emit("  failure: %s %s:%d: %s Cure: %s\n", f.Ask, f.Path, f.StartLine, f.Quote, f.Cure)
 	}
 	return nil
 }

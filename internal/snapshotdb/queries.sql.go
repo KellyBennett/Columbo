@@ -2729,6 +2729,52 @@ func (q *Queries) SummaryDuplicateFragments(ctx context.Context, arg SummaryDupl
 	return items, nil
 }
 
+const summaryFailures = `-- name: SummaryFailures :many
+SELECT x.ask,f.path,x.start_line,x.quote,x.cure FROM case_failures x
+JOIN files f ON f.id=x.file_id WHERE x.case_id=? ORDER BY x.ordinal
+`
+
+type SummaryFailuresParams struct {
+	CaseID string
+}
+
+type SummaryFailuresRow struct {
+	Ask       string
+	Path      string
+	StartLine int64
+	Quote     string
+	Cure      string
+}
+
+func (q *Queries) SummaryFailures(ctx context.Context, arg SummaryFailuresParams) ([]SummaryFailuresRow, error) {
+	rows, err := q.db.QueryContext(ctx, summaryFailures, arg.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SummaryFailuresRow
+	for rows.Next() {
+		var i SummaryFailuresRow
+		if err := rows.Scan(
+			&i.Ask,
+			&i.Path,
+			&i.StartLine,
+			&i.Quote,
+			&i.Cure,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const summaryMetrics = `-- name: SummaryMetrics :many
 SELECT kind,subject,numeric_value,limit_value,operator FROM clues
 WHERE case_id=? AND numeric_value IS NOT NULL ORDER BY ordinal
