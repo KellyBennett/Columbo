@@ -207,3 +207,82 @@ func TestStructLiteralLayoutKeepsValueDeclarationIdentitiesDistinct(t *testing.T
 		require.Equal(t, ids[i], c.ID)
 	}
 }
+
+func TestStructLiteralLayoutRecognizesTypeParameterStructFields(t *testing.T) {
+	report := analyzeLiteralLayout(t, `package fixture
+ type Record interface { ~struct{ A, B int } }
+ type Named struct { A, B int }
+ type Other struct { A, B int }
+ func Direct[T ~struct{ A, B int }]() T { return T{B: 2, A: 1} }
+ func Embedded[T Record]() T { return T{A: 1, B: 2} }
+ func Union[T Named | Other]() T { return T{B: 2, A: 1} }
+ const A, B = "A", "B"
+ func Map[T ~map[string]int]() T { return T{B: 2, A: 1} }
+`)
+	require.Len(t, report.Cases, 3)
+	h := &testHarness{T: t}
+	for _, name := range []string{"Direct", "Union"} {
+		c := h.caseFor(report, literalLayoutSmell, name)
+		require.Len(t, c.Failures, 2)
+		require.Equal(t, "SL-1", c.Failures[0].Check)
+		require.Equal(t, "SL-2", c.Failures[1].Check)
+	}
+	require.Equal(t, "SL-1", h.caseFor(report, literalLayoutSmell, "Embedded").Failures[0].Check)
+}
+
+func TestStructLiteralLayoutPreservesPotentiallyPanickingEquality(t *testing.T) {
+	for _, expression := range []string{"x == x", "x != x"} {
+		t.Run(expression, func(t *testing.T) {
+			report := analyzeLiteralLayout(t, `package fixture
+ type Pair struct { A, B bool }
+ func Make(x, y any) Pair { return Pair{
+ B: `+expression+`,
+ A: y == y,
+ } }
+`)
+			c := (&testHarness{T: t}).one(report, literalLayoutSmell)
+			require.Len(t, c.Failures, 1)
+			require.Equal(t, "SL-2", c.Failures[0].Check)
+			require.Contains(t, c.Failures[0].Cure, "do not reorder")
+		})
+	}
+}
+
+func TestStructLiteralLayoutIncludesConstantAndTypeExpressions(t *testing.T) {
+	report := analyzeLiteralLayout(t, `package fixture
+ import "unsafe"
+ type Pair struct { A, B int }
+ //columbo:ignore struct-literal-layout -- preserve this constant expression example
+ const Size = unsafe.Sizeof(Pair{B: 2, A: 1})
+ //columbo:ignore struct-literal-layout -- preserve this type expression example
+ type Table [len([...]Pair{{B: 2, A: 1}})]byte
+ //columbo:ignore struct-literal-layout -- preserve this variable type example
+ var Variable [len([...]Pair{{B: 2, A: 1}})]byte
+ type Container struct { Values [len([...]Pair{{B: 2, A: 1}})]byte }
+ func Signature(value [len([...]Pair{{B: 2, A: 1}})]byte) {}
+ var Function func([len([...]Pair{{B: 2, A: 1}})]byte) = func(value [1]byte) { _ = Pair{A: 1, B: 2} }
+`)
+	require.Len(t, report.Cases, 6)
+	h := &testHarness{T: t}
+	for _, name := range []string{"Size", "Table", "Variable"} {
+		c := h.caseFor(report, literalLayoutSmell, name)
+		require.True(t, c.Suppressed)
+		require.Len(t, c.Failures, 2)
+	}
+	require.Len(t, h.caseFor(report, literalLayoutSmell, "Container").Failures, 2)
+	require.Len(t, h.caseFor(report, literalLayoutSmell, "Signature").Failures, 2)
+	require.Len(t, h.caseFor(report, literalLayoutSmell, "Function").Failures, 3)
+	h.snapshot(report)
+}
+
+func TestStructLiteralLayoutSharesBlankFunctionVariableTypeAndBodyOwner(t *testing.T) {
+	report := analyzeLiteralLayout(t, `package fixture
+ type Pair struct { A, B int }
+ //columbo:ignore struct-literal-layout -- keep this complete example in its original layout
+ var _ func([len([...]Pair{{B: 2, A: 1}})]byte) = func(value [1]byte) { _ = Pair{A: 1, B: 2} }
+`)
+	c := (&testHarness{T: t}).one(report, literalLayoutSmell)
+	require.True(t, c.Suppressed)
+	require.Len(t, c.Failures, 3)
+	(&testHarness{T: t}).snapshot(report)
+}

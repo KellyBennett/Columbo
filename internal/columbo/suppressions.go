@@ -37,7 +37,7 @@ func (a *engine) suppressions() error {
 func (s *suppressionScanner) attachComments() {
 	for _, f := range s.engine.files {
 		if f.included {
-			for _, d := range f.valueDeclarations() {
+			for _, d := range f.nonFunctionDeclarations() {
 				s.attach(d, d.doc)
 			}
 		}
@@ -106,7 +106,7 @@ func (d *suppressionDirective) parse(text string, config Config) error {
 	if _, ok := config.Severity[d.smell]; !ok || (d.smell == "data-clump" || d.smell == commentSmell) {
 		return d.invalid()
 	}
-	if _, value := d.owner.(valueDeclaration); value && d.smell != literalLayoutSmell {
+	if _, value := d.owner.(nonFunctionDeclaration); value && d.smell != literalLayoutSmell {
 		return d.invalid()
 	}
 	d.justification = strings.TrimSpace(m[2])
