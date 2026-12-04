@@ -37,6 +37,7 @@ var misfactorings = map[string][]misfactoring{
 	"duplicate-code": {
 		{"Telling the copies apart with boolean flags.", []string{"audit-107-duplicate-code-1"}},
 		{"Merging the copies into a helper that takes two parameters of the same type.", []string{"audit-107-duplicate-code-2"}},
+		{"Replacing per-type methods with reflection over struct tags, which turns a schema rename into a silent miss instead of a compile error.", []string{"audit-107-duplicate-code-3"}},
 	},
 	commentSmell:                {{"Putting deleted reasoning back as a comment elsewhere.", []string{"audit-107-prose-comment-1"}}},
 	"high-cognitive-complexity": {{"Turning a switch on a kind into several boolean traits.", []string{"audit-107-high-cognitive-complexity-1"}}},
