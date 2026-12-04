@@ -194,8 +194,16 @@ func (w *snapshotWriter) writeGuidance(c Case) {
 func (w *snapshotWriter) writeFailures(c Case) {
 	for ordinal, f := range c.Failures {
 		params := f.snapshotFailure(c.ID, ordinal, w.file(f.Source.File))
+		w.repeats(&params, f.Repeats)
 		w.exec(func() error { return w.queries.InsertFailure(context.Background(), params) })
 	}
+}
+func (w *snapshotWriter) repeats(params *snapshotdb.InsertFailureParams, r *Source) {
+	if r == nil {
+		return
+	}
+	file, start, end := w.file(r.File), int64(r.StartLine), int64(r.EndLine)
+	params.RepeatsFileID, params.RepeatsStartLine, params.RepeatsEndLine = &file, &start, &end
 }
 func (f Failure) snapshotFailure(caseID string, ordinal int, fileID int64) snapshotdb.InsertFailureParams {
 	s := f.Source

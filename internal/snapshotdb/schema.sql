@@ -61,6 +61,10 @@ CREATE TABLE case_failures (
  end_offset INTEGER NOT NULL CHECK (end_offset >= start_offset),
  quote TEXT NOT NULL CHECK (instr(quote, char(10)) = 0),
  cure TEXT NOT NULL CHECK (length(cure) > 0),
+ repeats_file_id INTEGER REFERENCES files(id),
+ repeats_start_line INTEGER CHECK (repeats_start_line > 0),
+ repeats_end_line INTEGER CHECK (repeats_end_line >= repeats_start_line),
+ CHECK ((repeats_file_id IS NULL) = (repeats_start_line IS NULL) AND (repeats_start_line IS NULL) = (repeats_end_line IS NULL)),
  PRIMARY KEY (case_id, ordinal)
 ) STRICT;
 CREATE INDEX case_failures_check ON case_failures(check_id);

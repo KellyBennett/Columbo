@@ -87,11 +87,12 @@ type Case struct {
 	SupportingDeclarations []CaseDeclaration `json:"-"`
 }
 type Failure struct {
-	Check  string `json:"check"`
-	Ask    string `json:"ask"`
-	Source Source `json:"source"`
-	Quote  string `json:"quote"`
-	Cure   string `json:"cure"`
+	Check   string  `json:"check"`
+	Ask     string  `json:"ask"`
+	Source  Source  `json:"source"`
+	Quote   string  `json:"quote"`
+	Cure    string  `json:"cure"`
+	Repeats *Source `json:"repeats,omitempty"`
 }
 type Clue struct {
 	Kind               string          `json:"kind"`

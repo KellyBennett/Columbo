@@ -52,5 +52,6 @@ func TestGuidanceAppendsMisfactoringsAfterCatalogAvoids(t *testing.T) {
 		"Treating structural similarity as semantic equivalence.",
 		"Telling the copies apart with boolean flags.",
 		"Merging the copies into a helper that takes two parameters of the same type.",
+		"Replacing per-type methods with reflection over struct tags, which turns a schema rename into a silent miss instead of a compile error.",
 	}, c.Avoid)
 }
