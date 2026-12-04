@@ -328,6 +328,18 @@ Provisional entries are permitted during dogfooding. Before public v1 release, e
 - **Resolution:** Revised so the literal is a subject. `redteam/chi-long-function` went from survived to killed: the moved body is reported as long-function and high-cognitive-complexity on `middleware.redirectSlashes`. Red-team kills rose from 2 to 3 of 14 and no other red-team status changed. Natural cases were unchanged on cobra (136), chi (133), BurntSushi/toml (191) and google/uuid (31), and Columbo's own self-check kept the same 54 case IDs. Function literals nested in other initializers, such as map or struct literals and conversions like `http.HandlerFunc(func(...) {...})`, remain outside analysis.
 - **Required regression coverage:** `TestFunctionLiteralVariableMatchesItsFunctionTwin` (the same cases, metrics and IDs as the function-declaration twin), `TestGroupedMultiNameAndParenthesizedFunctionLiteralVariablesAreSubjects`, `TestShortFunctionLiteralVariableHasNoCases`, `TestFunctionLiteralVariableIsNotAHelperCandidate`, `TestFunctionLiteralVariableAcceptsSuppression`, `TestSuppressionOnMultiNameFunctionLiteralVariableIsFatal` and `TestNestedFunctionLiteralsInOtherInitializersAreNotSubjects`.
 
+### SK-001: the composition root is outside most rules
+
+- **Status:** `revised`.
+- **Decision:** Declarations in a package named `main`, or in a package whose import path has a `cmd` segment, take part only in `prose-comment` and `duplicate-code`. The exempt set is data (`compositionRootSmells`), read by the one scope check every rule asks.
+- **Rationale:** Wiring code trips metrics with nothing to cure. In a seeded random sample of 60 posted findings from one private Go service, 6 of the 10 under `cmd/` were post-less. Duplicate code stays on because repeated seed fixtures still cost a coordinated edit; prose comments stay on because the comment policy does not depend on package role.
+- **Applicability:** No case carries this note; skipped declarations produce no case.
+- **Review note:** "Declarations in the composition root are outside every rule except prose-comment and duplicate-code."
+- **Human-review prompt:** "Show the human the composition-root findings a run no longer reports. Discuss whether any of them named a change that would have improved the code."
+- **Required evidence:** The post-less rate of composition-root findings in a graded pilot sample, from issue #107's audit.
+- **Resolution:** Revised from analyzing every package alike. Accepted price: up to 3 worked findings under `cmd/` in the audited sample are no longer reported.
+- **Required regression coverage:** `TestCompositionRootSkipsMetricRules` (a library package and a `cmdline` package fail; `package main` and a `cmd/.../wiring` package pass), `TestCompositionRootKeepsProseCommentsAndDuplicates`, `TestCompositionRootDeclarationsAreNotClumpOccurrences` and `TestCompositionRootDeclarationsAreNotVariantSites`.
+
 ## Advisory evidence
 
 Every analysis MUST collect choice-set and nested field-decision evidence and persist it in the same SQLite transaction as other findings. The recognition contracts are [choice-set evidence](docs/choice-set-evidence.md) and [nested field-decision evidence](docs/tangle-evidence.md). No collector-specific enablement or output flags, JSON sidecars, or alternative publication path exist.
@@ -422,6 +434,10 @@ Dependency source sites are defined as follows: foreign package object reference
 **Private-type dispersion:** This is a type-level advisory metric, separate from function fan-out. For each unexported named type declared in an included non-test file, count the distinct included non-test production files containing either its definition or a reference to that type. The defining file counts toward the span; `*_test.go` files do not. When the span is > `private-type-files` (default 3), emit warning code `private-type-dispersion` anchored at the type definition. Also count direct field selections whose receiver's immediate named type is that private type and whose selection occurs outside the defining file; include that cross-file field-access count and the sorted production-file list in the warning message. This warning does not create a case, verdict, suppression target, or CI failure. Moving a private type reference between files may change this dispersion warning but MUST NOT change any function's dependency count.
 
 ## Smell rules
+
+### Rule scope
+
+One check decides whether a file's declarations take part in a rule. A file in an excluded or generated file never takes part. A file in the **composition root** takes part only in `prose-comment` and `duplicate-code`. The composition root is every package named `main` and every package whose import path has a segment exactly equal to `cmd`, so `example.com/app/cmd/tool/wiring` is in it and `example.com/app/cmdline` is not. Composition-root declarations produce no declaration cases, and they are not occurrences for Data Clump or sites for Repeated Variant Decision or Selection + Use Coupling. SK-001 records the decision.
 
 ### Long Function
 
