@@ -6,6 +6,7 @@ import (
 	"go/types"
 	"slices"
 	"sort"
+	"strings"
 )
 
 type accessGroup struct {
@@ -17,6 +18,8 @@ type accessGroup struct {
 
 const (
 	localOwnerLead   = "Consider moving cohesive behavior toward the owner of that data."
+	decisionCheck    = "HC-2"
+	decisionAsk      = "Does the value that holds this data make this decision?"
 	foreignOwnerLead = "A qualifying value's type is declared in another package, so Go cannot take new methods on it. Consider a local type that wraps it and owns this behavior, or a value holding only the fields this code reads."
 )
 
@@ -107,12 +110,16 @@ func (a *engine) envy(d *declaration) error {
 }
 func (c *accessCollection) caseFor(a *engine) (*Case, error) {
 	qualifying := c.qualifying(a.config)
-	if len(qualifying) == 0 || c.declaration.fieldMapping().mapper {
+	verdict := c.declaration.fieldMapping()
+	if len(qualifying) == 0 || verdict.mapper {
 		return nil, nil
 	}
 	report, err := a.newCase(c.declaration, "feature-envy", "")
 	if err != nil || report == nil {
 		return report, err
+	}
+	if verdict.decision != nil {
+		report.Failures = append([]Failure{c.declaration.decisionFailure(verdict.decision)}, report.Failures...)
 	}
 	c.evidence(report, qualifying, a.config)
 	report.Leads = append(report.Leads, ownershipLeads(qualifying)...)
@@ -125,6 +132,27 @@ func (c *accessCollection) evidence(report *Case, groups []*accessGroup, config 
 	for _, group := range groups {
 		group.clues(report, c.own, config)
 	}
+}
+func (d *declaration) decisionFailure(decision *mappedDecision) Failure {
+	source := d.nodeSource("mapped-decision", decision.expr, Detail{})
+	quote := strings.Join(strings.Fields(source.Spelling), " ")
+	return Failure{Check: decisionCheck, Ask: decisionAsk, Source: source, Quote: quote, Cure: d.moveFunctionCure(decision.owners)}
+}
+func (d *declaration) moveFunctionCure(owners []*types.Named) string {
+	if len(owners) == 0 {
+		return "Move Function"
+	}
+	cures := []string{}
+	for _, owner := range owners {
+		name := owner.Obj().Name()
+		if declaredIn(owner.Obj(), d.file.packagePath()) {
+			cures = append(cures, "Move Function onto "+name)
+		} else {
+			name = owner.Obj().Pkg().Name() + "." + name
+			cures = append(cures, "Introduce Local Extension for "+name+", then Move Function onto that local type")
+		}
+	}
+	return strings.Join(cures, " or ")
 }
 func ownershipLeads(groups []*accessGroup) []string {
 	local := slices.ContainsFunc(groups, func(g *accessGroup) bool { return g.local })
