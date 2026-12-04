@@ -136,13 +136,23 @@ func (c *accessCollection) evidence(report *Case, groups []*accessGroup, config 
 func (d *declaration) decisionFailure(decision *mappedDecision) Failure {
 	source := d.nodeSource("mapped-decision", decision.expr, Detail{})
 	quote := strings.Join(strings.Fields(source.Spelling), " ")
-	return Failure{Check: decisionCheck, Ask: decisionAsk, Source: source, Quote: quote, Cure: moveFunctionCure(decision.owners)}
+	return Failure{Check: decisionCheck, Ask: decisionAsk, Source: source, Quote: quote, Cure: d.moveFunctionCure(decision.owners)}
 }
-func moveFunctionCure(owners []string) string {
+func (d *declaration) moveFunctionCure(owners []*types.Named) string {
 	if len(owners) == 0 {
 		return "Move Function"
 	}
-	return "Move Function onto " + strings.Join(owners, " or ")
+	cures := []string{}
+	for _, owner := range owners {
+		name := owner.Obj().Name()
+		if declaredIn(owner.Obj(), d.file.packagePath()) {
+			cures = append(cures, "Move Function onto "+name)
+		} else {
+			name = owner.Obj().Pkg().Name() + "." + name
+			cures = append(cures, "Introduce Local Extension for "+name+", then Move Function onto that local type")
+		}
+	}
+	return strings.Join(cures, " or ")
 }
 func ownershipLeads(groups []*accessGroup) []string {
 	local := slices.ContainsFunc(groups, func(g *accessGroup) bool { return g.local })

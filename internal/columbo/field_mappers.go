@@ -15,7 +15,7 @@ type mapperVerdict struct {
 
 type mappedDecision struct {
 	expr   ast.Expr
-	owners []string
+	owners []*types.Named
 }
 
 type mappedValue struct {
@@ -63,7 +63,7 @@ func (m *fieldMapping) verdict(outputs []mappedValue) mapperVerdict {
 	return mapperVerdict{mapper: true}
 }
 func (m *fieldMapping) decision(expr ast.Expr) *mappedDecision {
-	fields, owners := fieldReads{}, []string{}
+	fields, owners := fieldReads{}, []*types.Named{}
 	ast.Inspect(expr, func(n ast.Node) bool {
 		read, ok := n.(ast.Expr)
 		if !ok {
@@ -82,13 +82,13 @@ func (m *fieldMapping) decision(expr ast.Expr) *mappedDecision {
 	}
 	return &mappedDecision{expr, owners}
 }
-func (m *fieldMapping) withOwner(owners []string, read ast.Expr) []string {
+func (m *fieldMapping) withOwner(owners []*types.Named, read ast.Expr) []*types.Named {
 	selector := dereferenced(read).(*ast.SelectorExpr)
 	named, ok := stripPointer(m.info.TypeOf(selector.X)).(*types.Named)
-	if !ok || slices.Contains(owners, named.Obj().Name()) {
+	if !ok || slices.Contains(owners, named) {
 		return owners
 	}
-	return append(owners, named.Obj().Name())
+	return append(owners, named)
 }
 func (m *fieldMapping) checkedReads(value mappedValue, seen map[*types.Var]bool) (fieldReads, ast.Expr) {
 	reads, offending := m.reads(value.expr, seen)
