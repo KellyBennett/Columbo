@@ -8,6 +8,7 @@ conclusion or the job's exit status. Standard library only.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 from dataclasses import dataclass, field
 import enum
 import json
@@ -74,6 +75,7 @@ class Case:
     evidence: tuple = ()
     first_limit: Optional[Limit] = None
     receipts: tuple = ()
+    failures: tuple = ()
 
 
 class Change(enum.Enum):
@@ -195,6 +197,22 @@ def with_state(body, state):
     return MARKER.sub(marker(case_id, state), body, count=1)
 
 
+def bullets(items):
+    return "\n".join(f"- {item}" for item in items)
+
+
+def code_span(text):
+    fence = "`" * (max((len(run) for run in re.findall(r"`+", text)), default=0) + 1)
+    padding = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{padding}{text}{padding}{fence}"
+
+
+def failure_text(failure, case_path):
+    where = f"Line {failure.line}" if failure.path == case_path else f"`{failure.path}` line {failure.line}"
+    cure = failure.cure if failure.cure.endswith(".") else failure.cure + "."
+    return f"{failure.ask} {where}: {code_span(failure.quote)}. Cure: {cure}"
+
+
 def render(finding):
     case = finding.case
     change = finding.change.value
@@ -202,13 +220,13 @@ def render(finding):
         before, after = finding.base_limit, case.first_limit
         change += (f": {after.kind} {after.subject} {number_text(after.kind, before.value)} → "
                    f"{number_text(after.kind, after.value)}, limit {after.operator} {number_text(after.kind, after.limit)}")
-    parts = [f"{case.verdict}, case `{case.id}`.", case.why, case.diagnosis]
-    if case.metrics:
-        parts.append("\n".join(f"- {metric}" for metric in case.metrics))
+    parts = [f"{case.verdict}, case `{case.id}`."]
+    parts.append(bullets(failure_text(failure, case.primary.path) for failure in case.failures))
     for kind, heading in (("lead", f"**{LEADS_TITLE}**\n{LEADS_NOTE}"), ("avoid", "**Avoid**")):
         items = [item for item_kind, item in case.guidance if item_kind == kind]
         if items:
-            parts.append(heading + "\n" + "\n".join(f"- {item}" for item in items))
+            parts.append(heading + "\n" + bullets(items))
+    parts.extend([case.why, case.diagnosis, bullets(case.metrics)])
     if case.evidence:
         parts.append("<details><summary>Evidence</summary>\n\n```text\n" + "\n".join(case.evidence) + "\n```\n</details>")
     # GitHub caps a comment at 65536 characters; the marker, reading note and prompt must survive truncation.
@@ -390,7 +408,9 @@ def read_cases(path, working_directory):
                 why=row["why"], diagnosis=row["diagnosis"],
                 metrics=tuple(snapshot.metrics(row["id"])), guidance=tuple(snapshot.guidance_items(row["id"])),
                 evidence=tuple(snapshot.supporting_evidence(row["id"])),
-                first_limit=Limit(*limit) if limit else None, receipts=receipts)
+                first_limit=Limit(*limit) if limit else None, receipts=receipts,
+                failures=tuple(dataclasses.replace(failure, path=repository_path(working_directory, failure.path))
+                               for failure in snapshot.failures(row["id"])))
         return cases
 
 
