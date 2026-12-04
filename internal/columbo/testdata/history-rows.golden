@@ -20,6 +20,8 @@
 [case_declarations] case_id | declaration_id | role
 "C-89406fe185" | 1 | "primary"
 
+[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+
 [case_guidance] case_id | kind | ordinal | item
 "C-89406fe185" | "avoid" | 0 | "Bundling unrelated inputs into an opaque bag solely to reduce the count."
 "C-89406fe185" | "lead" | 0 | "Examine whether inputs form a cohesive domain object."
@@ -83,7 +85,7 @@
 [refactoring_stages] id | ordinal | name | task | state | pending_definition | issue_count
 
 [report] id | schema_version | columbo_version
-1 | 9 | "test"
+1 | 10 | "test"
 
 [role_candidate_case_links] candidate_id | case_id
 

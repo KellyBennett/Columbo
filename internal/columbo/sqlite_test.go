@@ -466,3 +466,41 @@ func TestRoleSnapshotLinksAndImmutability(t *testing.T) {
 	require.Equal(t, report.Cases[0].ID, caseID)
 	h.preserved(report)
 }
+
+func TestSQLiteStoresCaseFailuresByCheck(t *testing.T) {
+	h := newSQLiteHarness(t)
+	report := sqliteTestReport()
+	report.Cases[0].Failures = []Failure{{Check: "LC-1", Ask: "Is the collaborator received rather than built?", Source: Source{Kind: "construction", File: "wiring.go", StartLine: 42, EndLine: 42, StartOffset: 300, EndOffset: 330}, Quote: "client := store.NewClient(cfg)", Cure: "Inject Dependency."}}
+	h.write(report)
+	var check, ask, path, quote, cure string
+	var line int
+	require.NoError(t, h.open().QueryRow(`SELECT f.check_id,f.ask,p.path,f.start_line,f.quote,f.cure FROM case_failures f JOIN files p ON p.id=f.file_id WHERE f.case_id='C-first' AND f.ordinal=0`).Scan(&check, &ask, &path, &line, &quote, &cure))
+	require.Equal(t, []any{"LC-1", "Is the collaborator received rather than built?", "wiring.go", 42, "client := store.NewClient(cfg)", "Inject Dependency."}, []any{check, ask, path, line, quote, cure})
+}
+func TestSQLiteRejectsMultilineFailureQuote(t *testing.T) {
+	h := newSQLiteHarness(t)
+	report := sqliteTestReport()
+	report.Cases[0].Failures = []Failure{{Check: "LC-1", Ask: "Is the collaborator received rather than built?", Source: Source{Kind: "construction", File: "source.go", StartLine: 1, EndLine: 2}, Quote: "a :=\nb", Cure: "Inject Dependency."}}
+	h.rejectedFresh(report)
+}
+func TestSQLiteReadsSnapshotsWrittenBeforeCaseFailures(t *testing.T) {
+	h := newSQLiteHarness(t)
+	h.writeVersion9()
+	reader, err := OpenSnapshot(h.path)
+	require.NoError(t, err)
+	defer reader.Close()
+	summary, exitCode, err := RenderSnapshot(reader.Queries(), h.path)
+	require.NoError(t, err)
+	require.Zero(t, exitCode)
+	require.NotEmpty(t, summary)
+}
+func (h *sqliteHarness) writeVersion9() {
+	h.Helper()
+	schema, err := os.ReadFile("testdata/schema-v9.sql")
+	require.NoError(h.T, err)
+	db, err := openSnapshotDatabase(h.path, false)
+	require.NoError(h.T, err)
+	defer db.Close()
+	_, err = db.Exec(string(schema) + fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=9; INSERT INTO report(id,schema_version,columbo_version) VALUES (1,9,'v9');", SQLiteApplicationID))
+	require.NoError(h.T, err)
+}

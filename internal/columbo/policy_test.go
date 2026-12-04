@@ -48,7 +48,7 @@ func (t *testHarness) requireReportSchema(r Report) {
 }
 
 var snapshotEvidenceTables = []string{
-	"report", "summary", "files", "declarations", "cases", "case_declarations", "case_guidance",
+	"report", "summary", "files", "declarations", "cases", "case_declarations", "case_guidance", "case_failures",
 	"clues", "clue_values", "dependencies", "declaration_dependencies", "dependency_receipts",
 	"clusters", "cluster_members", "source_receipts", "receipt_expansion_declarations", "receipt_expansion_sites",
 	"clue_receipts", "commits", "case_history", "case_history_files", "suppressions", "warnings", "policy_reviews", "case_policy_reviews",

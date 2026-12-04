@@ -5,8 +5,12 @@ this module is the one place that knows how to open, validate and render it.
 """
 
 import contextlib
+from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
+
+SCHEMA_VERSION = 10
+READABLE_SCHEMA_VERSIONS = range(9, SCHEMA_VERSION + 1)
 
 
 def limited(text, maximum=65536):
@@ -30,6 +34,16 @@ def metric_text(row):
     return text
 
 
+@dataclass(frozen=True)
+class Failure:
+    check: str
+    ask: str
+    path: str
+    line: int
+    quote: str
+    cure: str
+
+
 @contextlib.contextmanager
 def open_snapshot(path, reader=None):
     uri = Path(path).resolve(strict=True).as_uri() + "?mode=ro"
@@ -48,10 +62,11 @@ class Snapshot:
     def validate(self):
         if self.db.execute("PRAGMA application_id").fetchone()[0] != 0x434C4D42:
             raise ValueError("not a Columbo snapshot")
-        if self.db.execute("PRAGMA user_version").fetchone()[0] != 9:
+        self.version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if self.version not in READABLE_SCHEMA_VERSIONS:
             raise ValueError("unsupported Columbo snapshot schema")
         reports = self.db.execute("SELECT id,schema_version FROM report").fetchall()
-        if [tuple(row) for row in reports] != [(1, 9)]:
+        if [tuple(row) for row in reports] != [(1, self.version)]:
             raise ValueError("invalid Columbo report metadata")
         if [tuple(row) for row in self.db.execute("PRAGMA integrity_check")] != [("ok",)]:
             raise ValueError("snapshot integrity check failed")
@@ -70,6 +85,16 @@ class Snapshot:
     def guidance_items(self, case_id):
         return [(row["kind"], row["item"]) for row in self.db.execute(
             "SELECT kind,item FROM case_guidance WHERE case_id=? ORDER BY kind,ordinal", (case_id,))]
+
+    def failures(self, case_id):
+        if self.version < 10:
+            return []
+        return [Failure(row["check_id"], row["ask"], row["path"], row["start_line"], row["quote"], row["cure"])
+                for row in self.db.execute("""
+                    SELECT x.check_id,x.ask,f.path,x.start_line,x.quote,x.cure
+                    FROM case_failures x JOIN files f ON f.id=x.file_id
+                    WHERE x.case_id=? ORDER BY x.ordinal
+                """, (case_id,))]
 
     def supporting_evidence(self, case_id):
         return [*self.dependency_uses(case_id), *self.duplicate_fragments(case_id),
