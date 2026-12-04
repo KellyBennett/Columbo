@@ -141,8 +141,9 @@ def patch_adding(*lines):
 class PullRequestHTTPFixture:
     """A small GitHub HTTP fixture for the comment operations used by feedback."""
 
-    def __init__(self, files, forbid_writes=False, reject_lines=False, forbid_resolve=False):
+    def __init__(self, files, forbid_writes=False, reject_lines=False, forbid_resolve=False, review_targets=None):
         self.files = files
+        self.review_targets = {"source.go": {7}} if review_targets is None else review_targets
         self.forbid_writes = forbid_writes
         self.reject_lines = reject_lines
         self.forbid_resolve = forbid_resolve
@@ -180,10 +181,10 @@ class PullRequestHTTPFixture:
         if parts[-1] == "replies":
             comment["in_reply_to_id"] = int(parts[-2])
         elif area == "pulls":
-            if body["commit_id"] != HEAD_SHA or body["path"] != "source.go":
+            if body["commit_id"] != HEAD_SHA or body["path"] not in self.review_targets:
                 raise AssertionError("unexpected review target")
             if "line" in body:
-                if body["line"] != 7 or body["side"] != "RIGHT":
+                if body["line"] not in self.review_targets[body["path"]] or body["side"] != "RIGHT":
                     raise AssertionError("unexpected line target")
             elif body["subject_type"] != "file":
                 raise AssertionError("missing file target")
@@ -317,6 +318,24 @@ class FeedbackTests(unittest.TestCase):
 
     def cases(self, path=None):
         return feedback.read_cases(path or self.head, ".")
+
+    def test_default_factory_publishes_with_the_real_github_adapter(self):
+        fixture = PullRequestHTTPFixture(
+            [{"filename": "all.go", "patch": patch_adding(14, 27)}],
+            review_targets={"all.go": {14, 27}})
+        evidence_path = self.root / "default-factory.json"
+        argv = ["--head-snapshot", str(self.head), "--head-exit-code", "1",
+                "--base-snapshot", str(self.base), "--evidence", str(evidence_path)]
+        environment = dict(self.environment, GH_TOKEN="test-token")
+        with patch.object(feedback, "urlopen", autospec=True, side_effect=fixture.response), \
+                patch.object(feedback, "WRITE_SPACING_SECONDS", 0), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, feedback.main(argv, environment))
+        evidence = json.loads(evidence_path.read_text())
+        self.assertEqual({"head_sha": HEAD_SHA, "skipped": None, "findings": 2,
+                          "outcomes": {"created": 2, "updated": 0, "reopened": 0, "cleared": 0}}, evidence)
+        self.assertEqual({PARAMETERS, LONG_FUNCTION},
+                         {feedback.parse_marker(comment["body"])[0] for comment in fixture.comments["pulls"].values()})
+        self.assertEqual({}, fixture.comments["issues"])
 
     # Reading the snapshot
 
