@@ -514,6 +514,7 @@ func (check metricCheck) explain(c *Case, limit int64) {
 func (d *declaration) ordinaryEvidence(c *Case, check metricCheck, limit int64) {
 	if check.kind == "parameters" {
 		check.receipts = d.parameterReceipts()
+		c.Failures = append(c.Failures, d.swappableParameterFailures()...)
 	}
 	check.explain(c, limit)
 	if check.smell == "excessive-dependencies" {
