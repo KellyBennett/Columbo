@@ -10,7 +10,7 @@ const commentSmell = "prose-comment"
 
 func (a *engine) comments() error {
 	for _, f := range a.files {
-		if f.included {
+		if a.takesPart(f, commentSmell) {
 			if err := a.commentCase(f.proseComments()); err != nil {
 				return err
 			}
