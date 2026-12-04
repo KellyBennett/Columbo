@@ -8,8 +8,14 @@ import (
 )
 
 func TestCaseCarriesFailuresInItsJSON(t *testing.T) {
-	c := emptyCase()
-	require.Contains(t, canonical(c), `"failures":[]`)
+	h := &testHarness{T: t}
+	dir := h.fixture("package fixture\nfunc F(a int, b string, c bool, d float64, e byte) {}\n")
+	report, err := Analyze(dir, []string{"./..."}, longParameterConfig())
+	require.NoError(t, err)
+	c := h.one(report, "long-parameter-list")
+	empty, err := json.Marshal(c)
+	require.NoError(t, err)
+	require.Contains(t, string(empty), `"failures":[]`)
 	want := Failure{Check: "LC-1", Ask: "Is the collaborator received rather than built?", Source: Source{Kind: "construction", File: "a.go", StartLine: 42, EndLine: 42}, Quote: "client := store.NewClient(cfg)", Cure: "Inject Dependency."}
 	c.Failures = append(c.Failures, want)
 	encoded, err := json.Marshal(c)
@@ -35,18 +41,17 @@ func TestMisfactoringLibraryStaysSmallAndSourced(t *testing.T) {
 	}
 }
 func TestGuidanceAppendsMisfactoringsAfterCatalogAvoids(t *testing.T) {
-	for _, smell := range smells {
-		c := emptyCase()
-		c.Smell = smell
-		guidance(c)
-		want := append([]string{}, adviceCatalog[smell].avoid...)
-		for _, entry := range misfactorings[smell] {
-			want = append(want, entry.Avoid)
-		}
-		require.Equal(t, want, c.Avoid, smell)
-	}
-	c := emptyCase()
-	c.Smell = "duplicate-code"
-	guidance(c)
-	require.Equal(t, "Telling the copies apart with boolean flags.", c.Avoid[len(adviceCatalog["duplicate-code"].avoid)])
+	h := &testHarness{T: t}
+	dir := h.fixture(duplicateFixture("First"))
+	h.write(dir, "second.go", duplicateFixture("Second"))
+	report, err := Analyze(dir, []string{"./..."}, duplicateConfig())
+	require.NoError(t, err)
+	c := h.one(report, "duplicate-code")
+	require.Equal(t, []string{
+		"Extracting ordinary Go boilerplate or unrelated operations solely to remove a structural match.",
+		"Treating structural similarity as semantic equivalence.",
+		"Telling the copies apart with boolean flags.",
+		"Merging the copies into a helper that takes two parameters of the same type.",
+		"Replacing per-type methods with reflection over struct tags, which turns a schema rename into a silent miss instead of a compile error.",
+	}, c.Avoid)
 }

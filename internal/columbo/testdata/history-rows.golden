@@ -20,7 +20,8 @@
 [case_declarations] case_id | declaration_id | role
 "C-89406fe185" | 1 | "primary"
 
-[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure | repeats_file_id | repeats_start_line | repeats_end_line
+"C-89406fe185" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 2 | 2 | 16 | 37 | "a int, b int, c int, d int, e int" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
 
 [case_guidance] case_id | kind | ordinal | item
 "C-89406fe185" | "avoid" | 0 | "Bundling unrelated inputs into an opaque bag solely to reduce the count."

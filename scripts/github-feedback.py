@@ -76,6 +76,7 @@ class Case:
     first_limit: Optional[Limit] = None
     receipts: tuple = ()
     failures: tuple = ()
+    declaration: Optional[Span] = None
 
 
 class Change(enum.Enum):
@@ -157,10 +158,13 @@ def pull_request_diff(files):
 
 
 def anchor(case, diff):
-    for span in (*case.receipts, case.primary):
+    failing = tuple(Span(failure.path, failure.line, failure.line) for failure in case.failures)
+    for span in (*failing, *case.receipts, case.primary):
         changed = sorted(line for line in diff.get(span.path, ()) if span.start <= line <= span.end)
         if changed:
             return LineAnchor(span.path, changed[0])
+    if failing and case.declaration and case.declaration.path in diff:
+        return LineAnchor(case.declaration.path, case.declaration.start)
     for span in (case.primary, *case.receipts):
         if span.path in diff:
             return FileAnchor(span.path)
@@ -207,8 +211,21 @@ def code_span(text):
     return f"{fence}{padding}{text}{padding}{fence}"
 
 
+def lines_text(start, end):
+    return f"lines {start} to {end}" if end > start else f"line {start}"
+
+
+def place(path, start, end, case_path):
+    lines = lines_text(start, end)
+    return lines if path == case_path else f"`{path}` {lines}"
+
+
 def failure_text(failure, case_path):
-    where = f"Line {failure.line}" if failure.path == case_path else f"`{failure.path}` line {failure.line}"
+    where = place(failure.path, failure.line, failure.end_line, case_path)
+    if failure.repeats_path:
+        verb = "repeat" if failure.end_line > failure.line else "repeats"
+        where += f" {verb} " + place(failure.repeats_path, failure.repeats_line, failure.repeats_end_line, case_path)
+    where = where[:1].upper() + where[1:]
     cure = failure.cure if failure.cure.endswith(".") else failure.cure + "."
     return f"{failure.ask} {where}: {code_span(failure.quote)}. Cure: {cure}"
 
@@ -383,12 +400,17 @@ def settle(existing, cleared, if_denied):
     return cleared
 
 
+def relocated(failure, working_directory):
+    repeats = failure.repeats_path and repository_path(working_directory, failure.repeats_path)
+    return dataclasses.replace(failure, path=repository_path(working_directory, failure.path), repeats_path=repeats)
+
+
 def read_cases(path, working_directory):
     with open_snapshot(path) as snapshot:
         db = snapshot.db
         cases = {}
         for row in db.execute("""
-            SELECT c.*,d.symbol,f.path FROM cases c
+            SELECT c.*,d.symbol,f.path,d.start_line AS declaration_start,d.end_line AS declaration_end FROM cases c
             JOIN declarations d ON d.id=c.primary_declaration_id
             JOIN files f ON f.id=d.file_id ORDER BY c.ordinal
         """):
@@ -409,8 +431,8 @@ def read_cases(path, working_directory):
                 metrics=tuple(snapshot.metrics(row["id"])), guidance=tuple(snapshot.guidance_items(row["id"])),
                 evidence=tuple(snapshot.supporting_evidence(row["id"])),
                 first_limit=Limit(*limit) if limit else None, receipts=receipts,
-                failures=tuple(dataclasses.replace(failure, path=repository_path(working_directory, failure.path))
-                               for failure in snapshot.failures(row["id"])))
+                declaration=Span(repository_path(working_directory, row["path"]), row["declaration_start"], row["declaration_end"]),
+                failures=tuple(relocated(failure, working_directory) for failure in snapshot.failures(row["id"])))
         return cases
 
 

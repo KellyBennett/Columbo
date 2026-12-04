@@ -23,7 +23,7 @@
 "C-e8720c9979" | 2 | "primary"
 "C-e8720c9979" | 3 | "evidence"
 
-[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure | repeats_file_id | repeats_start_line | repeats_end_line
 
 [case_guidance] case_id | kind | ordinal | item
 "C-6e85826d00" | "avoid" | 0 | "Adding wrapper objects, broad visitor protocols, or no-op methods solely to clear the finding without improving cohesion or reducing coupling."

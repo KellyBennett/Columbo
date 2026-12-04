@@ -2,6 +2,7 @@ package columbo
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/mibk/dupl/suffixtree"
@@ -20,8 +21,13 @@ type duplicateIndex struct {
 	threshold int
 }
 
-func (a *engine) duplicates() error {
-	if a.config.Severity[duplicateSmell] == "off" {
+type duplicateGroup struct {
+	key     string
+	sources []Source
+}
+
+func (a *engine) findDuplicates() error {
+	if a.config.Severity["duplicate-code"] == "off" {
 		return nil
 	}
 	index := &duplicateIndex{engine: a, tree: suffixtree.New(), files: map[string]*file{}, groups: map[string][]Source{}, threshold: int(a.config.Counts["duplicate-tokens"])}
@@ -29,7 +35,17 @@ func (a *engine) duplicates() error {
 		return err
 	}
 	index.find()
-	return index.report()
+	a.duplicateGroups = index.copies()
+	return nil
+}
+
+func (a *engine) duplicates() error {
+	for _, group := range a.duplicateGroups {
+		if err := a.reportDuplicateGroup(group); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (index *duplicateIndex) build() error {
@@ -106,16 +122,18 @@ func uniqueDuplicateSources(sources []Source) []Source {
 	return unique
 }
 
-func (index *duplicateIndex) report() error {
-	for _, key := range sortedDuplicateKeys(index.groups) {
-		sources := uniqueDuplicateSources(index.groups[key])
-		if len(sources) >= 2 {
-			if err := index.reportGroup(key, sources); err != nil {
-				return err
-			}
+func (index *duplicateIndex) copies() []duplicateGroup {
+	return groupsOf(index.groups, 2)
+}
+
+func groupsOf(sets map[string][]Source, minimum int) []duplicateGroup {
+	groups := []duplicateGroup{}
+	for _, key := range sortedDuplicateKeys(sets) {
+		if sources := uniqueDuplicateSources(sets[key]); len(sources) >= minimum {
+			groups = append(groups, duplicateGroup{key, sources})
 		}
 	}
-	return nil
+	return groups
 }
 
 func sortedDuplicateKeys(groups map[string][]Source) []string {
@@ -127,23 +145,38 @@ func sortedDuplicateKeys(groups map[string][]Source) []string {
 	return keys
 }
 
-func (index *duplicateIndex) reportGroup(key string, sources []Source) error {
-	first := sources[0]
-	id, raw := identity(duplicateSmell, first.File, first.Detail.Subject, key)
-	if err := index.engine.claimIdentity(id, raw); err != nil {
+func (a *engine) reportDuplicateGroup(group duplicateGroup) error {
+	threshold := int(a.config.Counts["duplicate-tokens"])
+	return a.reportCopies(group, a.repetitionCure(group.sources), func(c *Case, sources []Source) []Clue {
+		return []Clue{c.metric("duplicate-tokens", sources[0].Detail.Value).compare(threshold, ">=").supportedBy(sources), c.fragmentCount(sources)}
+	})
+}
+
+func (a *engine) reportCopies(group duplicateGroup, cure string, clues func(*Case, []Source) []Clue) error {
+	first := group.sources[0]
+	id, raw := identity("duplicate-code", first.File, first.Detail.Subject, group.key)
+	if err := a.claimIdentity(id, raw); err != nil {
 		return err
 	}
-	c := caseFromSource(duplicateSmell, index.engine.config.Severity[duplicateSmell], first)
+	c := caseFromSource("duplicate-code", a.config.Severity["duplicate-code"], first)
 	c.ID = id
-	c.duplicateEvidence(sources, index.threshold)
-	index.engine.report.Cases = append(index.engine.report.Cases, *c)
+	c.Receipts = []any{}
+	appendSources(c, group.sources)
+	c.Clues = append(c.Clues, clues(c, group.sources)...)
+	c.everyCopy(a, group.sources, cure)
+	a.report.Cases = append(a.report.Cases, *c)
 	return nil
 }
 
-func (c *Case) duplicateEvidence(sources []Source, threshold int) {
-	c.Receipts = []any{}
-	appendSources(c, sources)
-	c.Clues = append(c.Clues,
-		c.metric("duplicate-tokens", sources[0].Detail.Value).compare(threshold, ">=").supportedBy(sources),
-		c.metric("duplicate-fragments", len(sources)).supportedBy(sources))
+func (c *Case) fragmentCount(sources []Source) Clue {
+	return c.metric("duplicate-fragments", len(sources)).supportedBy(sources)
+}
+
+func (c *Case) everyCopy(a *engine, sources []Source, cure string) {
+	for _, s := range sources {
+		c.Failures = append(c.Failures, a.repetitionFailure(a.fromOwner(s), cure))
+	}
+	if len(sources) >= extractionWelcomeCopies {
+		c.Avoid = slices.DeleteFunc(c.Avoid, func(line string) bool { return line == boilerplateAvoid })
+	}
 }

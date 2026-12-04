@@ -99,7 +99,7 @@ func checkFixture(t *testing.T, fixture string) []LeadCheck {
 func TestLeadsThatNameACureClearTheirOwnCases(t *testing.T) {
 	want := map[string]map[string]LeadOutcome{
 		"fixtures/envy":     {"Consider moving cohesive behavior toward the owner": LeadCleared, "Review each qualifying foreign value": LeadNoRefactoring},
-		"fixtures/prose":    {"Remove obsolete explanations": LeadCleared, "write a regression test": LeadNoRefactoring},
+		"fixtures/prose":    {"is narration. Delete it": LeadCleared, "is a constraint": LeadNoRefactoring},
 		"fixtures/variants": {"interchangeable role players": LeadCleared, "evaluate a visitor": LeadNoOperator, "Move behavior toward the object or role": LeadNoSite},
 		"fixtures/extract":  {"Look for cohesive responsibilities": LeadCleared, "Move behavior toward the object that owns": LeadNoSite},
 	}

@@ -68,6 +68,8 @@ type engine struct {
 	adapters     adapterPackages
 	identities   map[string]string
 	report       Report
+
+	duplicateGroups []duplicateGroup
 }
 
 func moduleRoot(dir string) (string, error) {
@@ -457,7 +459,11 @@ func (d *declaration) variable(v *types.Var) string {
 func (f *file) variableIdentity(symbol string, v *types.Var) string {
 	return fmt.Sprintf("%s:%s@%d", symbol, v.Name(), f.fset.PositionFor(v.Pos(), false).Offset)
 }
-func (f *file) line(pos token.Pos) int { return f.tf.PositionFor(pos, false).Line }
+func (f *file) line(pos token.Pos) int    { return f.tf.PositionFor(pos, false).Line }
+func (f *file) text(node ast.Node) string { return f.textBetween(node.Pos(), node.End()) }
+func (f *file) textBetween(start, end token.Pos) string {
+	return string(f.data[f.tf.Offset(start):f.tf.Offset(end)])
+}
 func (d *declaration) declReceipt() Source {
 	return d.source("declaration", d.syntax.Pos(), d.syntax.End(), Detail{Subject: d.symbol, Value: nil, Nesting: nil})
 }
@@ -465,7 +471,9 @@ func (a *engine) newCase(d *declaration, smell, key string) (*Case, error) {
 	if a.config.Severity[smell] == "off" || !a.takesPart(d.file, smell) {
 		return nil, nil
 	}
-	return a.identifiedCase(a.sourceCase(smell, d.declReceipt()), key)
+	c, err := a.identifiedCase(a.sourceCase(smell, d.declReceipt()), key)
+	a.crossReference(c, d)
+	return c, err
 }
 func (a *engine) sourceCase(smell string, source Source) *Case {
 	severity := a.config.Severity[smell]
@@ -526,7 +534,7 @@ func (a *engine) target(obj *types.Func) *declaration {
 }
 
 func (a *engine) Analyze() (Report, error) {
-	for _, stage := range []func() error{a.inspectDeclarations, a.generatedExclusions, a.clumps, a.cosmetic, a.duplicates, a.repeatedVariants, a.selectionUses, a.comments, a.suppressions} {
+	for _, stage := range []func() error{a.findDuplicates, a.inspectDeclarations, a.generatedExclusions, a.clumps, a.cosmetic, a.duplicates, a.twinLiterals, a.methodFamilies, a.repeatedVariants, a.selectionUses, a.comments, a.suppressions} {
 		if e := stage(); e != nil {
 			return Report{}, e
 		}

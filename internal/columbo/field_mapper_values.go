@@ -13,6 +13,11 @@ func (m *fieldMapping) built(statement ast.Stmt) ([]mappedValue, bool) {
 	if !returned || !structure {
 		return nil, false
 	}
+	for owner := range m.members {
+		if owner != local {
+			return nil, false
+		}
+	}
 	return append(literalValues(literal, value.guards), m.members[local]...), true
 }
 func (m *fieldMapping) returned(statement ast.Stmt) (mappedValue, *types.Var, bool) {

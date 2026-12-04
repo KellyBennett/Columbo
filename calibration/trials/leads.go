@@ -74,10 +74,10 @@ var leadRefactorings = map[string]Refactoring{
 	"Consider accepting the role as a dependency instead of deciding which concrete player to use here.":          {"Parameterize Function", "", Says},
 	"Keep collaboration expressed in terms of the role while centralizing knowledge of concrete implementations.": {"Replace Constructor with Factory Function", "extract-factory", PointsToward},
 
-	"If a comment preserves an intentional omission or guards against a future fix, write a regression test that fails when the unwanted behavior is introduced. Comments are not a reliable enforcement mechanism.": {},
-	"Express intent through clear names, cohesive structure, and executable contracts; preserve useful design rationale in external documentation.":                                                                  {},
+	"A comment that states a rule (must, never, only, unless, always, do not) is a constraint. If a package test already pins it, delete it and name that test; otherwise carry it in a type, name or guard, with a test that fails when the rule is broken.": {},
 	// Deleting the comment is not a catalog refactoring, and since the case is the comment, clearing it is close to true by construction.
-	"Remove obsolete explanations and commented-out code after preserving any required behavior in tests.": {"Delete Comment", "delete-prose-comments", Says},
+	"A comment that cites a ticket or spec id, a file:line, or a date is provenance. Delete it; the commit message carries provenance.": {"Delete Comment", "delete-prose-comments", Says},
+	"Any other comment is narration. Delete it, and let names and structure say what it said.":                                          {"Delete Comment", "delete-prose-comments", Says},
 }
 
 type LeadOutcome string

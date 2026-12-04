@@ -692,22 +692,25 @@ func (q *Queries) InsertExpansionSite(ctx context.Context, arg InsertExpansionSi
 }
 
 const insertFailure = `-- name: InsertFailure :exec
-INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,start_offset,end_offset,quote,cure) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,start_offset,end_offset,quote,cure,repeats_file_id,repeats_start_line,repeats_end_line) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 `
 
 type InsertFailureParams struct {
-	CaseID      string
-	Ordinal     int64
-	CheckID     string
-	Ask         string
-	SourceKind  string
-	FileID      int64
-	StartLine   int64
-	EndLine     int64
-	StartOffset int64
-	EndOffset   int64
-	Quote       string
-	Cure        string
+	CaseID           string
+	Ordinal          int64
+	CheckID          string
+	Ask              string
+	SourceKind       string
+	FileID           int64
+	StartLine        int64
+	EndLine          int64
+	StartOffset      int64
+	EndOffset        int64
+	Quote            string
+	Cure             string
+	RepeatsFileID    *int64
+	RepeatsStartLine *int64
+	RepeatsEndLine   *int64
 }
 
 func (q *Queries) InsertFailure(ctx context.Context, arg InsertFailureParams) error {
@@ -724,6 +727,9 @@ func (q *Queries) InsertFailure(ctx context.Context, arg InsertFailureParams) er
 		arg.EndOffset,
 		arg.Quote,
 		arg.Cure,
+		arg.RepeatsFileID,
+		arg.RepeatsStartLine,
+		arg.RepeatsEndLine,
 	)
 	return err
 }
