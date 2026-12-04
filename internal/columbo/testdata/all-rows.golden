@@ -41,6 +41,7 @@
 "C-cf8ec1ee12" | 6 | "primary"
 
 [case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+"C-ad03ea5957" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 26 | 26 | 304 | 338 | "a int, b int, c int, d int, e int" | "Introduce Parameter Object, or a named type per role."
 
 [case_guidance] case_id | kind | ordinal | item
 "C-3d6d2adfd3" | "avoid" | 0 | "Moving the same decision tree into trivial helpers solely to hide its score."

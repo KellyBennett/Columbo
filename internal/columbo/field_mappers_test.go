@@ -85,6 +85,23 @@ func TestFeatureEnvySkipsFieldMappers(t *testing.T) {
 	}
 }
 
+func TestFeatureEnvyKeepsMappersWithOtherEffects(t *testing.T) {
+	mapper := strings.Replace(literalMapper, "ELIGIBLE", "", 1)
+	for _, extra := range []struct{ name, before, after string }{
+		{"mutates-input-through-alias", "alias := r\n alias.Name = \"changed\"\n", ""},
+		{"discards-call-result", "ignored := consume(r.Name)\n _ = ignored\n", "func consume(s string) string { println(s); return s }\n"},
+	} {
+		t.Run(extra.name, func(t *testing.T) {
+			h := &testHarness{T: t}
+			source := strings.Replace(mapper, "r Row", "r *Row", 1)
+			source = strings.Replace(source, "owner :=", extra.before+"owner :=", 1)
+			report, err := Analyze(h.fixture(mapperPrelude+source+extra.after), []string{"./..."}, scopeConfig("feature-envy"))
+			require.NoError(t, err)
+			require.Equal(t, []string{"feature-envy fixture.toAccount"}, smellsOf(report))
+		})
+	}
+}
+
 func TestFeatureEnvyQuotesTheMapperDecision(t *testing.T) {
 	h := &testHarness{T: t}
 	eligibility := "\n\t\tEligible: r.Status == \"active\" &&\n\t\t\tr.Age >= 18 && !r.Suspended,"

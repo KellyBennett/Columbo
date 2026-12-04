@@ -499,6 +499,8 @@ Trigger when counted source lines > `function-lines` (default 10). Leads must em
 
 Trigger when parameters > `parameters` (default 4). Lead toward missing domain/parameter objects or responsibility boundaries.
 
+Each group of two or more parameters with the same canonical type (the type in the case's `index:canonicalType` parameter receipts) adds one LC-4 failure, in order of the group's first parameter. Its `Ask` is fixed: `Can two arguments of the same type be passed in each other's place?` `Source` is the signature, from `func` through its results. `Quote` lists the group's parameters as `name type`, joined by commas, with the type as written for the group's first parameter; an unnamed or blank parameter is named `_N` by position. `Cure` is `Introduce Parameter Object, or a named type per role.` A parameter list whose types are all distinct carries no failure. The receiver is not a parameter.
+
 ### High Cognitive Complexity
 
 Trigger when complexity > `cognitive-complexity` (default 7). Lead toward simplifying decision structure, clarifying early returns, or meaningful variant abstractions.
