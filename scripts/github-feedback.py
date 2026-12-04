@@ -76,6 +76,7 @@ class Case:
     first_limit: Optional[Limit] = None
     receipts: tuple = ()
     failures: tuple = ()
+    declaration: Optional[Span] = None
 
 
 class Change(enum.Enum):
@@ -157,10 +158,13 @@ def pull_request_diff(files):
 
 
 def anchor(case, diff):
-    for span in (*case.receipts, case.primary):
+    failing = tuple(Span(failure.path, failure.line, failure.line) for failure in case.failures)
+    for span in (*failing, *case.receipts, case.primary):
         changed = sorted(line for line in diff.get(span.path, ()) if span.start <= line <= span.end)
         if changed:
             return LineAnchor(span.path, changed[0])
+    if failing and case.declaration and case.declaration.path in diff:
+        return LineAnchor(case.declaration.path, case.declaration.start)
     for span in (case.primary, *case.receipts):
         if span.path in diff:
             return FileAnchor(span.path)
@@ -406,7 +410,7 @@ def read_cases(path, working_directory):
         db = snapshot.db
         cases = {}
         for row in db.execute("""
-            SELECT c.*,d.symbol,f.path FROM cases c
+            SELECT c.*,d.symbol,f.path,d.start_line AS declaration_start,d.end_line AS declaration_end FROM cases c
             JOIN declarations d ON d.id=c.primary_declaration_id
             JOIN files f ON f.id=d.file_id ORDER BY c.ordinal
         """):
@@ -427,6 +431,7 @@ def read_cases(path, working_directory):
                 metrics=tuple(snapshot.metrics(row["id"])), guidance=tuple(snapshot.guidance_items(row["id"])),
                 evidence=tuple(snapshot.supporting_evidence(row["id"])),
                 first_limit=Limit(*limit) if limit else None, receipts=receipts,
+                declaration=Span(repository_path(working_directory, row["path"]), row["declaration_start"], row["declaration_end"]),
                 failures=tuple(relocated(failure, working_directory) for failure in snapshot.failures(row["id"])))
         return cases
 

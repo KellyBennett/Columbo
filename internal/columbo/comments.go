@@ -9,16 +9,18 @@ import (
 const commentSmell = "prose-comment"
 
 func (a *engine) comments() error {
+	pins := testPinIndex{}
 	for _, f := range a.files {
-		if f.included {
-			if err := a.commentCase(f.proseComments()); err != nil {
+		if a.takesPart(f, commentSmell) {
+			if err := a.commentCase(f, pins); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
 }
-func (a *engine) commentCase(receipts []Source) error {
+func (a *engine) commentCase(f *file, pins testPinIndex) error {
+	receipts := f.proseComments()
 	if len(receipts) == 0 {
 		return nil
 	}
@@ -27,6 +29,9 @@ func (a *engine) commentCase(receipts []Source) error {
 		return err
 	}
 	c.commentEvidence(receipts)
+	for _, receipt := range receipts {
+		c.Failures = append(c.Failures, f.commentFailure(receipt, pins.of(f)))
+	}
 	a.report.Cases = append(a.report.Cases, *c)
 	return nil
 }

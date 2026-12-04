@@ -65,6 +65,9 @@ func (site *selectionSite) include(other *selectionSite) {
 	maps.Copy(site.flows, other.flows)
 }
 func (a *engine) reportSelection(d *declaration, role string, sites []*selectionSite) error {
+	if !a.takesPart(d.file, selectionSmell) {
+		return nil
+	}
 	id, raw := identity(selectionSmell, "", d.symbol, role)
 	if err := a.claimIdentity(id, raw); err != nil {
 		return err

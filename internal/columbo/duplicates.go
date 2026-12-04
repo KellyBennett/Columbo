@@ -10,6 +10,8 @@ import (
 	"github.com/mibk/dupl/syntax/golang"
 )
 
+const duplicateSmell = "duplicate-code"
+
 type duplicateIndex struct {
 	engine    *engine
 	tree      *suffixtree.STree
@@ -48,7 +50,7 @@ func (a *engine) duplicates() error {
 
 func (index *duplicateIndex) build() error {
 	for _, f := range index.engine.files {
-		if f.included {
+		if index.engine.takesPart(f, duplicateSmell) {
 			if err := index.addFile(f); err != nil {
 				return err
 			}

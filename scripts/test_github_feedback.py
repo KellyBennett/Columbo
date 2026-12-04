@@ -28,6 +28,9 @@ FEATURE_ENVY = "C-4063b2b57c"
 DEPENDENCIES = "C-4fb5041cb7"
 COLLABORATOR_ASK = "Is the collaborator received rather than built?"
 REPETITION_ASK = "Is the code free of repetition?"
+PROSE_COMMENT = "C-bd6e66f9ad"
+NARRATION_ASK = "Does this comment say something the code cannot?"
+CONSTRAINT_ASK = "Is this rule enforced by the code rather than stated beside it?"
 
 
 def rename_case(path, old, new):
@@ -188,7 +191,7 @@ class FeedbackTests(unittest.TestCase):
         add_failure(self.head, LONG_FUNCTION, 0, 14, "client := store.NewClient(cfg)")
         with columbo_snapshot.open_snapshot(self.head) as snapshot:
             failures = snapshot.failures(LONG_FUNCTION)
-            self.assertEqual([], snapshot.failures(PARAMETERS))
+            self.assertEqual(["LC-4"], [failure.check for failure in snapshot.failures(PARAMETERS)])
         self.assertEqual([("LC-1", 14, "client := store.NewClient(cfg)"), ("EC-2", 20, "second := build()")],
                          [(failure.check, failure.line, failure.quote) for failure in failures])
         self.assertEqual(("all.go", COLLABORATOR_ASK, "Inject Dependency."), (failures[0].path, failures[0].ask, failures[0].cure))
@@ -273,6 +276,27 @@ class FeedbackTests(unittest.TestCase):
         self.run_feedback(pull_request, working_directory="services/api")
         self.assertEqual({("create-review", "services/api/all.go", 26), ("create-review", "services/api/all.go", 14)},
                          set(pull_request.writes))
+
+    def prose_comment_case(self):
+        add_failure(self.head, PROSE_COMMENT, 1, 7, "// Retries only once.", check="PC-2", ask=CONSTRAINT_ASK,
+                    cure="Carry it in a type, name or guard, with a test.")
+        return self.cases()[PROSE_COMMENT]
+
+    def test_a_prose_comment_finding_lands_on_the_first_comment_the_pull_request_added(self):
+        case = self.prose_comment_case()
+        self.assertEqual(feedback.LineAnchor("comments.go", 7),
+                         feedback.anchor(case, {"comments.go": frozenset({7, 9})}))
+        body = feedback.render(feedback.Finding(case, feedback.Change.INTRODUCED))
+        self.require_order(body, "**Columbo: prose-comment**",
+                           f"- {NARRATION_ASK} Line 3: `// This intentional omission needs an executable regression test.`. Cure: Delete it.",
+                           f"- {CONSTRAINT_ASK} Line 7: `// Retries only once.`. Cure: Carry it in a type, name or guard, with a test.",
+                           f"**{feedback.LEADS_TITLE}**")
+        self.assertNotIn("PC-", body)
+
+    def test_a_prose_comment_finding_falls_back_to_the_package_clause_when_no_comment_was_added(self):
+        case = self.prose_comment_case()
+        self.assertEqual(feedback.LineAnchor("comments.go", 1),
+                         feedback.anchor(case, {"comments.go": frozenset({5})}))
 
     def test_a_line_github_refuses_falls_back_to_a_file_comment(self):
         pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))], reject_lines=True)

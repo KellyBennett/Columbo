@@ -4,6 +4,9 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"reflect"
+	"slices"
+	"strconv"
 )
 
 type structDeclaration struct {
@@ -61,4 +64,20 @@ func (selection evidenceSelection) structDeclarations(files []*file) []Declarati
 		}
 	}
 	return out
+}
+
+func (s structDeclaration) wireContract() bool {
+	fields := s.body.Fields.List
+	return len(fields) > 0 && !slices.ContainsFunc(fields, untaggedForJSON)
+}
+func untaggedForJSON(field *ast.Field) bool {
+	if field.Tag == nil {
+		return true
+	}
+	tag, err := strconv.Unquote(field.Tag.Value)
+	if err != nil {
+		return true
+	}
+	_, ok := reflect.StructTag(tag).Lookup("json")
+	return !ok
 }

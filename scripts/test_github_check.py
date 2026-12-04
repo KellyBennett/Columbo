@@ -155,8 +155,8 @@ class PublisherTests(unittest.TestCase):
         finding = next(item for item in annotations if item["title"] == "Columbo: prose-comment")
         self.assertEqual(("comments.go", 3, "failure"),
                          (finding["path"], finding["start_line"], finding["annotation_level"]))
-        self.assertIn("regression test that fails when the unwanted behavior is introduced", finding["message"])
-        self.assertIn("Comments are not a reliable enforcement mechanism", finding["message"])
+        self.assertIn("carry it in a type, name or guard, with a test that fails when the rule is broken", finding["message"])
+        self.assertIn("Any other comment is narration. Delete it", finding["message"])
 
     def test_correlations_add_no_annotations_or_verdicts(self):
         before = publisher.read_snapshot(self.snapshot, 1)

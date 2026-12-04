@@ -41,6 +41,8 @@
 "C-cf8ec1ee12" | 6 | "primary"
 
 [case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure | repeats_file_id | repeats_start_line | repeats_end_line
+"C-ad03ea5957" | 0 | "LC-4" | "Can two arguments of the same type be passed in each other's place?" | "signature" | 1 | 26 | 26 | 304 | 338 | "a int, b int, c int, d int, e int" | "Introduce Parameter Object, or a named type per role." | NULL | NULL | NULL
+"C-bd6e66f9ad" | 0 | "PC-3" | "Does this comment say something the code cannot?" | "prose-comment" | 2 | 3 | 3 | 17 | 82 | "// This intentional omission needs an executable regression test." | "Delete it." | NULL | NULL | NULL
 
 [case_guidance] case_id | kind | ordinal | item
 "C-3d6d2adfd3" | "avoid" | 0 | "Moving the same decision tree into trivial helpers solely to hide its score."
@@ -96,9 +98,9 @@
 "C-bd6e66f9ad" | "avoid" | 1 | "Disguising prose as a machine directive, generated code, or an unused string."
 "C-bd6e66f9ad" | "avoid" | 2 | "Writing tests that merely assert comment absence instead of the behavior the comment was intended to protect."
 "C-bd6e66f9ad" | "avoid" | 3 | "Putting deleted reasoning back as a comment elsewhere."
-"C-bd6e66f9ad" | "lead" | 0 | "If a comment preserves an intentional omission or guards against a future fix, write a regression test that fails when the unwanted behavior is introduced. Comments are not a reliable enforcement mechanism."
-"C-bd6e66f9ad" | "lead" | 1 | "Express intent through clear names, cohesive structure, and executable contracts; preserve useful design rationale in external documentation."
-"C-bd6e66f9ad" | "lead" | 2 | "Remove obsolete explanations and commented-out code after preserving any required behavior in tests."
+"C-bd6e66f9ad" | "lead" | 0 | "A comment that states a rule (must, never, only, unless, always, do not) is a constraint. If a package test already pins it, delete it and name that test; otherwise carry it in a type, name or guard, with a test that fails when the rule is broken."
+"C-bd6e66f9ad" | "lead" | 1 | "A comment that cites a ticket or spec id, a file:line, or a date is provenance. Delete it; the commit message carries provenance."
+"C-bd6e66f9ad" | "lead" | 2 | "Any other comment is narration. Delete it, and let names and structure say what it said."
 "C-cf8ec1ee12" | "avoid" | 0 | "Bundling unrelated inputs into an opaque bag solely to reduce the count."
 "C-cf8ec1ee12" | "lead" | 0 | "Examine whether inputs form a cohesive domain object."
 "C-cf8ec1ee12" | "lead" | 1 | "Separate responsibilities that require different inputs."
@@ -122,7 +124,7 @@
 "C-b06ec7d1d9" | 9 | 13 | "selection-use-coupling" | "FAIL" | 0 | 16 | 27 | "Selecting a concrete implementation and collaborating with the resulting role in the same function couples construction policy to behavioral use. Changes to implementation selection can therefore affect code whose primary job is collaboration." | "fixture.Deliver selects among multiple concrete implementations of the same role and subsequently sends messages to the selected collaborator. This may indicate that implementation selection belongs at a separate construction or factory boundary."
 "C-b10bccb46b" | 0 | 7 | "long-function" | "FAIL" | 0 | 13 | 25 | "Long functions can obscure responsibility boundaries and ownership." | "fixture.LongFunction exceeds the configured source-line limit; this may indicate responsibilities that deserve separate boundaries."
 "C-b79a56258e" | 6 | 2 | "data-clump" | "FAIL" | 0 | 47 | 47 | "Repeated groups of named parameters or struct fields can indicate a missing shared concept." | "The parameter or field multiset anchored at fixture.ClumpA recurs at the configured support and size; it may represent a missing domain object."
-"C-bd6e66f9ad" | 8 | 12 | "prose-comment" | "FAIL" | 0 | 3 | 3 | "Prose comments cannot reliably enforce behavior or prevent a future agent from undoing an intentional omission." | "The file contains prose comments prohibited by policy; recognized machine directives are exempt. This proves a policy violation, not that the documented intent is unimportant."
+"C-bd6e66f9ad" | 8 | 12 | "prose-comment" | "FAIL" | 0 | 3 | 3 | "A prose comment holds something that belongs elsewhere: provenance in the commit message, a rule in a type, name, guard or test, and narration nowhere, because the code already says it." | "The file contains prose comments prohibited by policy; recognized machine directives are exempt. Each comment is listed with its kind and cure. This proves a policy violation, not that the documented intent is unimportant."
 "C-cf8ec1ee12" | 4 | 6 | "long-parameter-list" | "FAIL" | 0 | 38 | 39 | "Many parameters can obscure which inputs belong together." | "fixture.Dependencies exceeds the configured parameter limit; its inputs may represent a missing domain concept or mixed responsibilities."
 
 [clue_receipts] case_id | clue_id | receipt_id
