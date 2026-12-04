@@ -347,14 +347,16 @@ func (s *dependencyScan) call(n *ast.CallExpr) {
 func (s *dependencyScan) expression(e ast.Expr) {
 	switch n := e.(type) {
 	case *ast.CompositeLit:
-		s.expressionType(n)
+		s.expressionType(n, "constructed")
 	case *ast.TypeAssertExpr:
-		s.expressionType(n)
+		s.expressionType(n, "asserted")
 	case *ast.SelectorExpr:
 		s.selection(n)
 	}
 }
-func (s *dependencyScan) expressionType(e ast.Expr) { s.add(e, s.info.TypeOf(e), "declared") }
+func (s *dependencyScan) expressionType(e ast.Expr, origin string) {
+	s.add(e, s.info.TypeOf(e), origin)
+}
 func (s *dependencyScan) selection(n *ast.SelectorExpr) {
 	if sel := s.info.Selections[n]; sel != nil {
 		s.add(n, sel.Recv(), "receiver")

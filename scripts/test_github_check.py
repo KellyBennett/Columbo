@@ -182,7 +182,7 @@ class PublisherTests(unittest.TestCase):
         finding = next(item for item in annotations if "excessive-dependencies" in item["title"])
         self.assertIn("dependencies fixture.Dependencies: 8 (limit > 7)", finding["message"])
         self.assertIn("Dependency origins (lists overlap; each identity counts once)", finding["message"])
-        self.assertIn("Declared or constructed types:", finding["message"])
+        self.assertIn("Declared types:", finding["message"])
         self.assertIn("Does the caller know details its dependency could own?", finding["message"])
         self.assertNotIn("may coordinate responsibilities with separate ownership", finding["message"])
 

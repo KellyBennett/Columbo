@@ -102,3 +102,11 @@ JOIN source_receipts r ON r.id=cr.receipt_id JOIN declarations d ON d.id=q.decla
 WHERE d.symbol='fixture.F' AND q.kind='dependency-use-discarded' AND r.subject='type:fixture.Result'`)
 	require.Positive(t, count)
 }
+
+func TestDependencyOriginsSeparateConstructionAssertionAndTypeSyntax(t *testing.T) {
+	source := "package fixture\ntype Built struct{}\ntype Named struct{}\ntype Checked struct{}\nfunc F(v any){var n Named;_=n;_=Built{};_=v.(Checked)}"
+	finding := dependencyUseCase(t, source)
+	require.Equal(t, []string{"type:fixture.Built"}, useValues(finding, "constructed"))
+	require.Equal(t, []string{"type:fixture.Checked"}, useValues(finding, "asserted"))
+	require.Equal(t, []string{"type:fixture.Built", "type:fixture.Checked", "type:fixture.Named"}, useValues(finding, "declared"))
+}
