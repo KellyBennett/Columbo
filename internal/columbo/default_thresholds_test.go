@@ -1,6 +1,7 @@
 package columbo
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -22,19 +23,19 @@ func (t *testHarness) countCases(r Report, smell string) int {
 	return n
 }
 
-const sevenPackages = `os.Getenv("X");strings.TrimSpace("");strconv.Itoa(1);filepath.Clean("");fmt.Sprint();math.Abs(1);sort.Ints(nil)`
+const eightPackages = `os.Getenv("X");strings.TrimSpace("");strconv.Itoa(1);filepath.Clean("");fmt.Sprint();math.Abs(1);sort.Ints(nil);unicode.IsUpper('a')`
 
-func TestDefaultDependencyLimitAllowsSevenAndFailsEight(t *testing.T) {
+func TestDependencyCountAloneNoLongerFails(t *testing.T) {
 	h := &testHarness{T: t}
 	imports := `package fixture
 import("fmt";"math";"os";"path/filepath";"sort";"strconv";"strings";"unicode")
-var _ = unicode.IsUpper
 `
-	seven := h.investigate(h.fixture(imports+"func F(){"+sevenPackages+"}\n"), defaultsWith("excessive-dependencies"))
-	require.Zero(t, h.countCases(seven, "excessive-dependencies"), "seven dependencies must pass at the default limit")
-	eight := h.investigate(h.fixture(imports+"func F(){"+sevenPackages+";unicode.IsUpper('a')}\n"), defaultsWith("excessive-dependencies"))
-	c := h.one(eight, "excessive-dependencies")
-	require.Equal(t, 8, h.clueValue(c, "dependencies"))
+	eight := h.investigate(h.fixture(imports+"func F(){"+eightPackages+"}\n"), defaultsWith(dependencySmell))
+	require.Zero(t, h.countCases(eight, dependencySmell), "eight dependencies with no failing check is not a case")
+	dir := t.TempDir()
+	h.write(dir, ".columbo.yml", "thresholds:\n  dependencies: 7\n")
+	_, err := LoadConfig(filepath.Join(dir, ".columbo.yml"), true)
+	require.ErrorContains(t, err, "unknown threshold dependencies")
 }
 
 func TestDefaultFeatureEnvyAllowsFiveForeignReadsAndFailsSix(t *testing.T) {

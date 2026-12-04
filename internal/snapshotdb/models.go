@@ -351,6 +351,17 @@ type SourceConfig struct {
 	MaxCommits   int64
 }
 
+type SourceConfigAdapter struct {
+	ScanID     int64
+	Configured int64
+}
+
+type SourceConfigAdapterPattern struct {
+	ScanID  int64
+	Ordinal int64
+	Pattern string
+}
+
 type SourceConfigCount struct {
 	ScanID int64
 	Name   string

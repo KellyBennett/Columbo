@@ -494,6 +494,21 @@ func TestSQLiteReadsSnapshotsWrittenBeforeCaseFailures(t *testing.T) {
 	require.Zero(t, exitCode)
 	require.NotEmpty(t, summary)
 }
+func TestSQLiteRendersPopulatedVersion9Snapshot(t *testing.T) {
+	h := newSQLiteHarness(t)
+	h.writeVersion9()
+	h.mutation(`INSERT INTO files(id,path) VALUES (1,'source.go');
+INSERT INTO declarations(id,file_id,symbol,start_line,end_line,start_offset,end_offset) VALUES (1,1,'fixture.F',2,3,16,40);
+INSERT INTO cases(id,ordinal,primary_declaration_id,smell,verdict,suppressed,start_line,end_line,why,diagnosis)
+VALUES ('C-v9',0,1,'long-function','FAIL',0,2,3,'long body','split responsibilities');`)
+	reader, err := OpenSnapshot(h.path)
+	require.NoError(t, err)
+	defer reader.Close()
+	summary, exitCode, err := RenderSnapshot(reader.Queries(), h.path)
+	require.NoError(t, err)
+	require.Equal(t, 1, exitCode)
+	require.Contains(t, string(summary), "CASE C-v9 fixture.F source.go:2-3")
+}
 func (h *sqliteHarness) writeVersion9() {
 	h.Helper()
 	schema, err := os.ReadFile("testdata/schema-v9.sql")

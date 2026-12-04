@@ -48,7 +48,6 @@ func (t *testHarness) allSmellsReport() Report {
 	config := Defaults()
 	config.History = false
 	config.Staged = false
-	config.Counts["dependencies"] = 5
 	config.Counts["feature-envy-foreign-accesses"] = 5
 	config.Ratios["cosmetic-dependency-overlap"] = .75
 	return t.investigate(dir, config)
@@ -112,11 +111,12 @@ func TestSnapshotScoredDependenciesAndInventory(t *testing.T) {
 	(&testHarness{T: t}).TestSnapshotScoredDependenciesAndInventory()
 }
 func (h *testHarness) TestSnapshotScoredDependenciesAndInventory() {
-	config := dependencyConfig()
-	config.Counts["dependencies"] = 1
-	report := h.investigate(h.fixture(dependencyScenarios[0].source), config)
+	source := `package fixture
+import("database/sql";"go/ast";"go/parser";"go/token")
+func F(fs *token.FileSet,p string,b []byte)(*ast.File,error){_,_=sql.Open("driver","dsn");return parser.ParseFile(fs,p,b,parser.ParseComments)}`
+	report := h.investigate(h.fixture(source), scopeConfig(dependencySmell))
 	db := h.snapshot(report)
-	h.equal(3, h.sqlCount(db, `SELECT COUNT(*) FROM declaration_dependencies WHERE scored = 1`))
+	h.equal(4, h.sqlCount(db, `SELECT COUNT(*) FROM declaration_dependencies WHERE scored = 1`))
 	inventory := h.sqlStrings(db, inventoryDependenciesQuery)
 	h.contains(inventory, "type:error")
 	h.contains(inventory, "interface:interface{}")

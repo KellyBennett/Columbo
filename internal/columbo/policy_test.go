@@ -78,7 +78,6 @@ var thresholdCases = []thresholdCase{
 	{"function-lines", "long-function", "func F(){println(1)\nprintln(2)}", 2},
 	{"parameters", "long-parameter-list", "func F(a,b int){}", 2},
 	{"cognitive-complexity", "high-cognitive-complexity", "func F(a bool){if a {if a {}}}", 3},
-	{"dependencies", "excessive-dependencies", "type A struct{};type B struct{};func F(a A,b B){}", 2},
 }
 
 func (t *testHarness) checkThresholdBoundary(scenario thresholdCase) {

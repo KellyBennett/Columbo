@@ -90,6 +90,10 @@ JOIN files f ON f.id=d.file_id ORDER BY cd.case_id,f.path,d.symbol,cd.role;
 SELECT f.path,s.line,s.justification FROM suppressions s
 JOIN files f ON f.id=s.file_id WHERE s.case_id=? ORDER BY s.ordinal;
 
+-- name: SummaryFailures :many
+SELECT x.ask,f.path,x.start_line,x.quote,x.cure FROM case_failures x
+JOIN files f ON f.id=x.file_id WHERE x.case_id=? ORDER BY x.ordinal;
+
 -- name: SummaryMetrics :many
 SELECT kind,subject,numeric_value,limit_value,operator FROM clues
 WHERE case_id=? AND numeric_value IS NOT NULL ORDER BY ordinal;
@@ -228,6 +232,10 @@ INSERT INTO source_config_counts(name,value) VALUES (?,?);
 INSERT INTO source_config_ratios(name,value) VALUES (?,?);
 -- name: InsertSourceConfigExclusion :exec
 INSERT INTO source_config_exclusions(ordinal,pattern) VALUES (?,?);
+-- name: InsertSourceConfigAdapters :exec
+INSERT INTO source_config_adapters(configured) VALUES (?);
+-- name: InsertSourceConfigAdapterPattern :exec
+INSERT INTO source_config_adapter_patterns(ordinal,pattern) VALUES (?,?);
 -- name: InsertSourceRange :execlastid
 INSERT INTO source_ranges(file_id,start_line,end_line,start_offset,end_offset,sha256) VALUES (?,?,?,?,?,?);
 -- name: InsertSourceType :execlastid
@@ -260,6 +268,10 @@ SELECT name,value FROM source_config_counts ORDER BY name;
 SELECT name,value FROM source_config_ratios ORDER BY name;
 -- name: InspectionConfigExclusions :many
 SELECT ordinal,pattern FROM source_config_exclusions ORDER BY ordinal;
+-- name: InspectionConfigAdapters :one
+SELECT configured FROM source_config_adapters WHERE scan_id=1;
+-- name: InspectionConfigAdapterPatterns :many
+SELECT ordinal,pattern FROM source_config_adapter_patterns ORDER BY ordinal;
 -- name: InspectionFiles :many
 SELECT f.id AS file_id,f.path,s.sha256,s.size,s.package,s.selected_runtime,s.ordinary_target,s.generated,s.scope
 FROM source_files s JOIN files f ON f.id=s.file_id ORDER BY f.path;

@@ -347,14 +347,16 @@ func (s *dependencyScan) call(n *ast.CallExpr) {
 func (s *dependencyScan) expression(e ast.Expr) {
 	switch n := e.(type) {
 	case *ast.CompositeLit:
-		s.expressionType(n)
+		s.expressionType(n, "constructed")
 	case *ast.TypeAssertExpr:
-		s.expressionType(n)
+		s.expressionType(n, "asserted")
 	case *ast.SelectorExpr:
 		s.selection(n)
 	}
 }
-func (s *dependencyScan) expressionType(e ast.Expr) { s.add(e, s.info.TypeOf(e), "declared") }
+func (s *dependencyScan) expressionType(e ast.Expr, origin string) {
+	s.add(e, s.info.TypeOf(e), origin)
+}
 func (s *dependencyScan) selection(n *ast.SelectorExpr) {
 	if sel := s.info.Selections[n]; sel != nil {
 		s.add(n, sel.Recv(), "receiver")
@@ -466,9 +468,7 @@ func (d *declaration) ordinaryChecks() []metricCheck {
 	if !d.returnsOneLiteral() {
 		checks = append(checks, metricCheck{"long-function", "function-lines", d.lines, d.lineReceipts})
 	}
-	return append(checks,
-		metricCheck{"high-cognitive-complexity", "cognitive-complexity", d.complexity, d.complexityReceipts},
-		metricCheck{"excessive-dependencies", "dependencies", len(d.deps), d.depReceipts})
+	return append(checks, metricCheck{"high-cognitive-complexity", "cognitive-complexity", d.complexity, d.complexityReceipts})
 }
 
 type ordinaryInvestigation struct {
@@ -479,6 +479,9 @@ type ordinaryInvestigation struct {
 func (a *engine) ordinary(d *declaration) error {
 	investigation := &ordinaryInvestigation{a, d}
 	if e := investigation.run(); e != nil {
+		return e
+	}
+	if e := a.excessiveDependencies(d); e != nil {
 		return e
 	}
 	return a.envy(d)
@@ -505,11 +508,7 @@ func (i *ordinaryInvestigation) check(check metricCheck) error {
 	return nil
 }
 func (check metricCheck) explain(c *Case, limit int64) {
-	support := check.receipts
-	if check.kind == "dependencies" {
-		support = scoredDependencyReceipts(check.receipts)
-	}
-	clue := c.metric(check.kind, check.value).compare(limit, ">").supportedBy(support)
+	clue := c.metric(check.kind, check.value).compare(limit, ">").supportedBy(check.receipts)
 	c.Clues = append(c.Clues, clue)
 	appendSources(c, check.receipts)
 }
@@ -519,10 +518,6 @@ func (d *declaration) ordinaryEvidence(c *Case, check metricCheck, limit int64) 
 		c.Failures = append(c.Failures, d.swappableParameterFailures()...)
 	}
 	check.explain(c, limit)
-	if check.smell == "excessive-dependencies" {
-		c.Clues = append(c.Clues, d.dependencyClue())
-		c.Clues = append(c.Clues, d.dependencyUseClues()...)
-	}
 }
 func (d *declaration) parameterReceipts() []Source {
 	receipts := []Source{}

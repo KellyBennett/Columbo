@@ -49,6 +49,8 @@ type Querier interface {
 	InsertRoleReceipt(ctx context.Context, arg InsertRoleReceiptParams) error
 	InsertSourceCall(ctx context.Context, arg InsertSourceCallParams) error
 	InsertSourceConfig(ctx context.Context, arg InsertSourceConfigParams) error
+	InsertSourceConfigAdapterPattern(ctx context.Context, arg InsertSourceConfigAdapterPatternParams) error
+	InsertSourceConfigAdapters(ctx context.Context, arg InsertSourceConfigAdaptersParams) error
 	InsertSourceConfigCount(ctx context.Context, arg InsertSourceConfigCountParams) error
 	InsertSourceConfigExclusion(ctx context.Context, arg InsertSourceConfigExclusionParams) error
 	InsertSourceConfigRatio(ctx context.Context, arg InsertSourceConfigRatioParams) error
@@ -69,6 +71,8 @@ type Querier interface {
 	InsertWarning(ctx context.Context, arg InsertWarningParams) error
 	InspectionAvailable(ctx context.Context) (bool, error)
 	InspectionCalls(ctx context.Context, arg InspectionCallsParams) ([]SourceOneHopCall, error)
+	InspectionConfigAdapterPatterns(ctx context.Context) ([]InspectionConfigAdapterPatternsRow, error)
+	InspectionConfigAdapters(ctx context.Context) (int64, error)
 	InspectionConfigCounts(ctx context.Context) ([]InspectionConfigCountsRow, error)
 	InspectionConfigExclusions(ctx context.Context) ([]InspectionConfigExclusionsRow, error)
 	InspectionConfigRatios(ctx context.Context) ([]InspectionConfigRatiosRow, error)
@@ -106,6 +110,7 @@ type Querier interface {
 	SummaryCorrelationRoles(ctx context.Context, arg SummaryCorrelationRolesParams) ([]SummaryCorrelationRolesRow, error)
 	SummaryCorrelations(ctx context.Context) ([]Correlation, error)
 	SummaryDuplicateFragments(ctx context.Context, arg SummaryDuplicateFragmentsParams) ([]SummaryDuplicateFragmentsRow, error)
+	SummaryFailures(ctx context.Context, arg SummaryFailuresParams) ([]SummaryFailuresRow, error)
 	SummaryMetrics(ctx context.Context, arg SummaryMetricsParams) ([]SummaryMetricsRow, error)
 	SummaryPolicy(ctx context.Context, arg SummaryPolicyParams) ([]PolicyReview, error)
 	SummaryRoleInterfaces(ctx context.Context, arg SummaryRoleInterfacesParams) ([]SummaryRoleInterfacesRow, error)

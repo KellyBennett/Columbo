@@ -41,7 +41,7 @@ class Snapshot(columbo_snapshot.Snapshot):
 
     def case_annotation(self, row):
         message = "\n".join([f'CASE {row["id"]} {row["symbol"]}: {row["verdict"]}',
-                              row["why"], row["diagnosis"], *self.metrics(row["id"]),
+                              *self.failure_lines(row["id"]), row["why"], row["diagnosis"], *self.metrics(row["id"]),
                               *self.supporting_evidence(row["id"]), *self.guidance(row["id"])])
         return dict(path=row["path"], start_line=row["start_line"], end_line=row["end_line"],
                     annotation_level="failure" if row["verdict"] == "FAIL" else "warning",

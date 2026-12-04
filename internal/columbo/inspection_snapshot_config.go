@@ -33,6 +33,18 @@ func (config Config) writeInspectionSettings(w *inspectionSnapshotWriter) {
 	w.writeCounts(config.Counts)
 	w.writeRatios(config.Ratios)
 	w.writeExclusions(config.Exclude)
+	w.writeAdapters(config.Adapters)
+}
+
+func (w *inspectionSnapshotWriter) writeAdapters(patterns []string) {
+	w.exec(func() error {
+		return w.queries.InsertSourceConfigAdapters(context.Background(), snapshotdb.InsertSourceConfigAdaptersParams{Configured: snapshotFlag(patterns != nil)})
+	})
+	for ordinal, pattern := range patterns {
+		w.exec(func() error {
+			return w.queries.InsertSourceConfigAdapterPattern(context.Background(), snapshotdb.InsertSourceConfigAdapterPatternParams{Ordinal: int64(ordinal), Pattern: pattern})
+		})
+	}
 }
 
 func writeInspectionMap[T any](w *inspectionSnapshotWriter, values map[string]T, insert func(string, T) error) {
