@@ -15,6 +15,7 @@ import (
 type commentKind struct {
 	check  string
 	ask    string
+	lead   string
 	detect func(text string) bool
 	cure   func(text string, pins testPins) string
 }
@@ -29,9 +30,23 @@ var (
 )
 
 var commentKinds = []commentKind{
-	{"PC-2", "Is this rule enforced by the code rather than stated beside it?", constraintWords.MatchString, constraintCure},
-	{"PC-1", "Does this comment record history the commit message should carry?", citesProvenance, fixedCure("Delete it. The commit message carries provenance.")},
-	{"PC-3", "Does this comment say something the code cannot?", func(string) bool { return true }, fixedCure("Delete it.")},
+	{"PC-2", "Is this rule enforced by the code rather than stated beside it?",
+		"A comment that states a rule (must, never, only, unless, always, do not) is a constraint. If a package test already pins it, delete it and name that test; otherwise carry it in a type, name or guard, with a test that fails when the rule is broken.",
+		constraintWords.MatchString, constraintCure},
+	{"PC-1", "Does this comment record history the commit message should carry?",
+		"A comment that cites a ticket or spec id, a file:line, or a date is provenance. Delete it; the commit message carries provenance.",
+		citesProvenance, fixedCure("Delete it. The commit message carries provenance.")},
+	{"PC-3", "Does this comment say something the code cannot?",
+		"Any other comment is narration. Delete it, and let names and structure say what it said.",
+		func(string) bool { return true }, fixedCure("Delete it.")},
+}
+
+func commentLeads() []string {
+	leads := []string{}
+	for _, kind := range commentKinds {
+		leads = append(leads, kind.lead)
+	}
+	return leads
 }
 
 func fixedCure(text string) func(string, testPins) string {

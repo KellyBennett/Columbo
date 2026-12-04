@@ -44,19 +44,53 @@ blanket `//tool:anything` or `//go:anything` exemption. Additional tooling synta
 needs an explicit reviewed recognizer. A directive exempts only its token, never
 adjacent prose (except the cgo preamble group, which cgo consumes as a unit).
 
+## Triage
+
+Each prohibited comment becomes one failure on the file's case. The failure
+quotes the comment's first line, trimmed, and gives it one of three kinds from
+fixed patterns. The kinds are one ordered table in
+`internal/columbo/comment_triage.go`; the first kind whose pattern matches wins.
+
+| Kind | Check | Detected by | Cure |
+|---|---|---|---|
+| Constraint | PC-2 | the words `must`, `never`, `only`, `unless`, `always`, `do not`, in any case | "Delete it. *TestName* already pins it." when a package test names an identifier the comment mentions; otherwise "Carry it in a type, name or guard, with a test." |
+| Provenance | PC-1 | a ticket or spec id such as `ABC-123` (not `UTF-8` or `SHA-256`), a `file:line` citation such as `ledger/post.go:118`, or a date such as `2026-03-14` or `3/14/26` | "Delete it. The commit message carries provenance." |
+| Narration | PC-3 | anything else | "Delete it." |
+
+Constraint comes first, so a comment that matches both constraint and
+provenance patterns is a constraint: the rule it states still needs a home
+after the ticket id is gone.
+
+The constraint cure looks for a test that already pins the rule. It reads every
+`_test.go` file in the comment's package directory, including external
+`_test` packages, and records which `Test*` function first names each
+package-level identifier of the analyzed package. Files are read in name order
+and functions in source order. The first identifier in the comment text that a
+test names decides the cure. A test file that cannot be read or parsed adds no
+names; it never fails the analysis. Test files stay outside the analysis scope.
+
+Each kind has a plain-word question, posted in place of its check id:
+
+- PC-1: "Does this comment record history the commit message should carry?"
+- PC-2: "Is this rule enforced by the code rather than stated beside it?"
+- PC-3: "Does this comment say something the code cannot?"
+
+Triage adds failures only. It does not change the case's identity, count,
+receipts, verdict or suppression.
+
 ## Guidance to agents
 
-If a comment preserves an intentional omission or guards against a future “fix,”
-write a regression test that fails when the unwanted behavior is introduced.
-Comments are not a reliable enforcement mechanism. Test the actual behavior,
-including negative behavior such as not sending an event or not retrying an
-operation; do not substitute a test that searches for a particular comment.
+The case's leads restate the triage table. Delete provenance and narration.
+Before deleting a constraint, make sure something executable holds it: name the
+package test that already pins it, or carry the rule in a type, name or guard
+with a regression test that fails when the rule is broken. Test the actual
+behavior, including negative behavior such as not sending an event or not
+retrying an operation; do not substitute a test that searches for a particular
+comment.
 
-Express ordinary intent through clear names, cohesive structure, and executable
-contracts. Preserve useful design rationale and attribution in external
-documentation. Remove obsolete explanations and commented-out code. Do not delete
-an untested invariant without first protecting it, disguise prose as a directive,
-mark handwritten files as generated, or move it into unused strings.
+Do not delete an untested invariant without first protecting it, disguise prose
+as a directive, mark handwritten files as generated, or move it into unused
+strings.
 
 ## Policy and storage
 

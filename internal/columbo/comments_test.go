@@ -24,7 +24,7 @@ func TestProseCommentPolicy(t *testing.T) {
 	require.Equal(t, 1, report.Summary.Failed)
 	require.Equal(t, 6, h.clueValue(c, "prose-comments"))
 	require.Equal(t, 1, c.StartLine)
-	require.Contains(t, strings.Join(c.Leads, " "), "regression test that fails when the unwanted behavior is introduced")
+	require.Contains(t, strings.Join(c.Leads, " "), "the commit message carries provenance")
 	require.Contains(t, strings.Join(c.Avoid, " "), "without first preserving")
 	require.Equal(t, "fixture.<package-clause>", c.Symbol)
 	require.Len(t, report.Declarations, 1)
