@@ -67,6 +67,8 @@ type engine struct {
 	interfaces   []types.Type
 	identities   map[string]string
 	report       Report
+
+	duplicateGroups []duplicateGroup
 }
 
 func moduleRoot(dir string) (string, error) {
@@ -524,7 +526,7 @@ func (a *engine) target(obj *types.Func) *declaration {
 }
 
 func (a *engine) Analyze() (Report, error) {
-	for _, stage := range []func() error{a.inspectDeclarations, a.generatedExclusions, a.clumps, a.cosmetic, a.duplicates, a.repeatedVariants, a.selectionUses, a.comments, a.suppressions} {
+	for _, stage := range []func() error{a.findDuplicates, a.inspectDeclarations, a.generatedExclusions, a.clumps, a.cosmetic, a.duplicates, a.repeatedVariants, a.selectionUses, a.comments, a.suppressions} {
 		if e := stage(); e != nil {
 			return Report{}, e
 		}

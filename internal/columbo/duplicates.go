@@ -19,7 +19,12 @@ type duplicateIndex struct {
 	threshold int
 }
 
-func (a *engine) duplicates() error {
+type duplicateGroup struct {
+	key     string
+	sources []Source
+}
+
+func (a *engine) findDuplicates() error {
 	if a.config.Severity["duplicate-code"] == "off" {
 		return nil
 	}
@@ -28,7 +33,17 @@ func (a *engine) duplicates() error {
 		return err
 	}
 	index.find()
-	return index.report()
+	a.duplicateGroups = index.copies()
+	return nil
+}
+
+func (a *engine) duplicates() error {
+	for _, group := range a.duplicateGroups {
+		if err := a.reportDuplicateGroup(group); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (index *duplicateIndex) build() error {
@@ -105,16 +120,14 @@ func uniqueDuplicateSources(sources []Source) []Source {
 	return unique
 }
 
-func (index *duplicateIndex) report() error {
+func (index *duplicateIndex) copies() []duplicateGroup {
+	groups := []duplicateGroup{}
 	for _, key := range sortedDuplicateKeys(index.groups) {
-		sources := uniqueDuplicateSources(index.groups[key])
-		if len(sources) >= 2 {
-			if err := index.reportGroup(key, sources); err != nil {
-				return err
-			}
+		if sources := uniqueDuplicateSources(index.groups[key]); len(sources) >= 2 {
+			groups = append(groups, duplicateGroup{key, sources})
 		}
 	}
-	return nil
+	return groups
 }
 
 func sortedDuplicateKeys(groups map[string][]Source) []string {
@@ -126,17 +139,17 @@ func sortedDuplicateKeys(groups map[string][]Source) []string {
 	return keys
 }
 
-func (index *duplicateIndex) reportGroup(key string, sources []Source) error {
-	first := sources[0]
-	id, raw := identity("duplicate-code", first.File, first.Detail.Subject, key)
-	if err := index.engine.claimIdentity(id, raw); err != nil {
+func (a *engine) reportDuplicateGroup(group duplicateGroup) error {
+	first := group.sources[0]
+	id, raw := identity("duplicate-code", first.File, first.Detail.Subject, group.key)
+	if err := a.claimIdentity(id, raw); err != nil {
 		return err
 	}
-	c := caseFromSource("duplicate-code", index.engine.config.Severity["duplicate-code"], first)
+	c := caseFromSource("duplicate-code", a.config.Severity["duplicate-code"], first)
 	c.ID = id
-	c.duplicateEvidence(sources, index.threshold)
-	c.everyCopy(index.engine, sources)
-	index.engine.report.Cases = append(index.engine.report.Cases, *c)
+	c.duplicateEvidence(group.sources, int(a.config.Counts["duplicate-tokens"]))
+	c.everyCopy(a, group.sources)
+	a.report.Cases = append(a.report.Cases, *c)
 	return nil
 }
 
