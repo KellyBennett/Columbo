@@ -34,7 +34,7 @@ func (a *engine) repeatedVariants() error {
 }
 func (index *variantIndex) collect() {
 	for _, d := range index.engine.declarations {
-		if d.file.included && d.syntax.body != nil {
+		if index.engine.takesPart(d.file, variantSmell) && d.syntax.body != nil {
 			collectVariantSites(d, index.domains)
 		}
 	}

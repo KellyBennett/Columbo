@@ -460,7 +460,7 @@ func (d *declaration) declReceipt() Source {
 	return d.source("declaration", d.syntax.Pos(), d.syntax.End(), Detail{Subject: d.symbol, Value: nil, Nesting: nil})
 }
 func (a *engine) newCase(d *declaration, smell, key string) (*Case, error) {
-	if a.config.Severity[smell] == "off" {
+	if a.config.Severity[smell] == "off" || !a.takesPart(d.file, smell) {
 		return nil, nil
 	}
 	return a.identifiedCase(a.sourceCase(smell, d.declReceipt()), key)

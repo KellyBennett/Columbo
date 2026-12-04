@@ -463,8 +463,10 @@ func (d *declaration) ordinaryChecks() []metricCheck {
 	if d.syntax.body == nil {
 		return checks
 	}
+	if !d.returnsOneLiteral() {
+		checks = append(checks, metricCheck{"long-function", "function-lines", d.lines, d.lineReceipts})
+	}
 	return append(checks,
-		metricCheck{"long-function", "function-lines", d.lines, d.lineReceipts},
 		metricCheck{"high-cognitive-complexity", "cognitive-complexity", d.complexity, d.complexityReceipts},
 		metricCheck{"excessive-dependencies", "dependencies", len(d.deps), d.depReceipts})
 }

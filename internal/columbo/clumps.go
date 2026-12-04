@@ -5,6 +5,7 @@ import (
 	"sort"
 )
 
+const clumpSmell = "data-clump"
 const primitiveClumpLead = "Every member of this clump has a primitive type. Consider a distinct named type for each kind of value, such as one ID type per identifier; the type checker would then see the clump and reject values passed in each other's place."
 
 type parameterMultiset map[string]int
@@ -147,7 +148,7 @@ func (m *clumpMiner) report() error {
 }
 func (m *clumpMiner) patternCase(pattern parameterMultiset, support []clumpSite) (*Case, error) {
 	parameters := pattern.elements()
-	c, err := m.engine.identifiedCase(m.engine.sourceCase("data-clump", support[0].receipt), canonical(parameters))
+	c, err := m.engine.identifiedCase(m.engine.sourceCase(clumpSmell, support[0].receipt), canonical(parameters))
 	if err != nil || c == nil {
 		return c, err
 	}
