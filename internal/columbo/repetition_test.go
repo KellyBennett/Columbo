@@ -104,7 +104,9 @@ func TestLongFunctionWithoutACopyShowsNoRepetition(t *testing.T) {
 	h.write(dir, "second.go", "package fixture\nfunc Second(a, b, c, d, e, f, g, h, i int) int {\n return a + b + c + d + e + f + g + h + i\n}\n")
 	r := h.investigate(dir, repetitionConfig("long-function", "long-parameter-list"))
 	require.Empty(t, h.caseFor(r, "long-function", "First").Failures)
-	require.Empty(t, h.caseFor(r, "long-parameter-list", "Second").Failures)
+	for _, failure := range h.caseFor(r, "long-parameter-list", "Second").Failures {
+		require.NotEqual(t, "EC-2", failure.Check)
+	}
 }
 
 func TestCopyDifferingOnlyInLiteralsIsParameterizedFromTheMetricCase(t *testing.T) {

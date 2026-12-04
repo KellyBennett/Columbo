@@ -36,6 +36,9 @@ func (d *declaration) familyKey() (string, bool) {
 		return "", false
 	}
 	shape := tupleShape(d.signature.Params(), self) + "->" + tupleShape(d.signature.Results(), self)
+	if d.signature.Variadic() {
+		shape += ":variadic"
+	}
 	return "method-family:" + d.file.packagePath() + ":" + d.syntax.name.Name + ":" + shape + ":" + strings.Join(helpers, ","), true
 }
 

@@ -91,3 +91,27 @@ func TestMethodsWithDifferentSignaturesAreNoFamily(t *testing.T) {
 	dir := h.fixture(familyHelpers + strings.ReplaceAll(thirdFamilyMember, "Diff(o ItemRow) []string", "Diff(o ItemRow, extra int) []string"))
 	require.Empty(t, h.investigate(dir, duplicateConfig()).Cases)
 }
+
+func TestMethodFamiliesDistinguishVariadicSignatures(t *testing.T) {
+	for _, scenario := range []struct {
+		name, thirdParameter string
+		want                 int
+	}{
+		{"same-slice-signatures", "[]string", 1},
+		{"variadic-third-method", "...string", 0},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			h := &testHarness{T: t}
+			source := "package fixture\nfunc count(values []string) int { return len(values) }\n" +
+				"type First struct{}\ntype Second struct{}\ntype Third struct{}\n" +
+				"func (First) Count(values []string) int { return count(values) }\n" +
+				"func (Second) Count(values []string) int { return count(values) }\n" +
+				"func (Third) Count(values " + scenario.thirdParameter + ") int { return count(values) }\n"
+			config := duplicateConfig()
+			config.Counts["duplicate-tokens"] = 10000
+			report, err := Analyze(h.fixture(source), []string{"./..."}, config)
+			require.NoError(t, err)
+			require.Len(t, report.Cases, scenario.want)
+		})
+	}
+}
