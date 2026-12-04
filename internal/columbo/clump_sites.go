@@ -145,7 +145,9 @@ func (a *engine) packageClumpSites() clumpSitesByPackage {
 			continue
 		}
 		for _, s := range f.structDeclarations() {
-			out.add(f, s.clumpSite())
+			if !s.wireContract() {
+				out.add(f, s.clumpSite())
+			}
 		}
 	}
 	for _, sites := range out {
