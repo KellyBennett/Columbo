@@ -333,7 +333,7 @@ switch/equality. Typed constants must match; untyped constants are permitted.
 
 ## internal/snapshotdb/lifecycle.go
 
-SchemaVersion and SQLiteApplicationID identify the snapshot this build writes. Readers also accept every version from oldestReadableSchemaVersion up; an older version's expected schema is the current DDL with its report version check rewritten and the tables in schemaAdditions for later versions dropped.
+SchemaVersion and SQLiteApplicationID identify the snapshot this build writes. Readers also accept every version from oldestReadableSchemaVersion up; an older version's expected schema is the current DDL with its report version check rewritten, later case-smell values in schemaSmellAdditions removed, and the tables in schemaAdditions for later versions dropped. Schema 11 adds forwarding-function to the case-smell constraint while preserving the exact schema-9 and schema-10 definitions.
 
 The embedded file is also sqlc's schema input. Do not maintain a second DDL.
 
