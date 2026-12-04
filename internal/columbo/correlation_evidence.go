@@ -57,7 +57,7 @@ func (site *selectionSite) variantDecision() variantSite {
 	return variantSite{owner: site.owner, info: info, facts: variantTypeFacts{info}, arms: map[string][]Source{}}
 }
 func (b *selectionCorrelation) mapOrigins() {
-	if !b.parsed.interpret(b.site.decision, nil) {
+	if !b.parsed.interpret(b.site.decision, variantSyntax{}) {
 		b.context.Complete = false
 		return
 	}
