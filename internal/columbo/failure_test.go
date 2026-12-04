@@ -23,3 +23,30 @@ func TestCaseCarriesFailuresInItsJSON(t *testing.T) {
 	require.Equal(t, []any{"LC-1", want.Ask, want.Quote, want.Cure}, []any{got["check"], got["ask"], got["quote"], got["cure"]})
 	require.Equal(t, float64(42), got["source"].(map[string]any)["start_line"])
 }
+
+func TestMisfactoringLibraryStaysSmallAndSourced(t *testing.T) {
+	for smell, entries := range misfactorings {
+		require.Contains(t, smells, smell)
+		require.LessOrEqual(t, len(entries), misfactoringLimit, smell)
+		for _, entry := range entries {
+			require.NotEmpty(t, entry.Avoid, smell)
+			require.NotEmpty(t, entry.Sources, "%s: %s", smell, entry.Avoid)
+		}
+	}
+}
+func TestGuidanceAppendsMisfactoringsAfterCatalogAvoids(t *testing.T) {
+	for _, smell := range smells {
+		c := emptyCase()
+		c.Smell = smell
+		guidance(c)
+		want := append([]string{}, adviceCatalog[smell].avoid...)
+		for _, entry := range misfactorings[smell] {
+			want = append(want, entry.Avoid)
+		}
+		require.Equal(t, want, c.Avoid, smell)
+	}
+	c := emptyCase()
+	c.Smell = "duplicate-code"
+	guidance(c)
+	require.Equal(t, "Telling the copies apart with boolean flags.", c.Avoid[len(adviceCatalog["duplicate-code"].avoid)])
+}
