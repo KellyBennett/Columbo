@@ -14,18 +14,7 @@ const (
 )
 
 func (a *engine) twinLiterals() error {
-	if a.config.Severity["duplicate-code"] == "off" {
-		return nil
-	}
-	for _, group := range a.twinLiteralGroups() {
-		if a.coveredByDuplicate(group.sources) {
-			continue
-		}
-		if err := a.reportTwinLiterals(group); err != nil {
-			return err
-		}
-	}
-	return nil
+	return a.reportUncovered(a.twinLiteralGroups, a.reportTwinLiterals)
 }
 
 func (a *engine) twinLiteralGroups() []duplicateGroup {
@@ -35,13 +24,7 @@ func (a *engine) twinLiteralGroups() []duplicateGroup {
 			d.keyedLiterals(sets)
 		}
 	}
-	groups := []duplicateGroup{}
-	for _, key := range sortedDuplicateKeys(sets) {
-		if sources := uniqueDuplicateSources(sets[key]); len(sources) >= 2 {
-			groups = append(groups, duplicateGroup{key, sources})
-		}
-	}
-	return groups
+	return groupsOf(sets, 2)
 }
 
 func (d *declaration) keyedLiterals(sets map[string][]Source) {
@@ -78,6 +61,21 @@ func (d *declaration) literalShape(lit *ast.CompositeLit) (string, []string) {
 	return types.TypeString(named, nil), keys
 }
 
+func (a *engine) reportUncovered(find func() []duplicateGroup, report func(duplicateGroup) error) error {
+	if a.config.Severity["duplicate-code"] == "off" {
+		return nil
+	}
+	for _, group := range find() {
+		if a.coveredByDuplicate(group.sources) {
+			continue
+		}
+		if err := report(group); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (a *engine) coveredByDuplicate(sources []Source) bool {
 	return slices.ContainsFunc(a.duplicateGroups, func(group duplicateGroup) bool {
 		return !slices.ContainsFunc(sources, func(s Source) bool { return !withinAny(s, group.sources) })
@@ -91,16 +89,7 @@ func withinAny(s Source, fragments []Source) bool {
 }
 
 func (a *engine) reportTwinLiterals(group duplicateGroup) error {
-	c, err := a.duplicateCase(group)
-	if err != nil {
-		return err
-	}
-	c.Receipts = []any{}
-	appendSources(c, group.sources)
-	c.Clues = append(c.Clues,
-		c.metric("twin-literal-keys", group.sources[0].Detail.Value).compare(twinLiteralMinKeys, ">=").supportedBy(group.sources),
-		c.metric("duplicate-fragments", len(group.sources)).supportedBy(group.sources))
-	c.everyCopy(a, group.sources, twinLiteralCure)
-	a.report.Cases = append(a.report.Cases, *c)
-	return nil
+	return a.reportCopies(group, twinLiteralCure, func(c *Case, sources []Source) []Clue {
+		return []Clue{c.metric("twin-literal-keys", sources[0].Detail.Value).compare(twinLiteralMinKeys, ">=").supportedBy(sources), c.fragmentCount(sources)}
+	})
 }

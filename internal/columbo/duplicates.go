@@ -121,9 +121,13 @@ func uniqueDuplicateSources(sources []Source) []Source {
 }
 
 func (index *duplicateIndex) copies() []duplicateGroup {
+	return groupsOf(index.groups, 2)
+}
+
+func groupsOf(sets map[string][]Source, minimum int) []duplicateGroup {
 	groups := []duplicateGroup{}
-	for _, key := range sortedDuplicateKeys(index.groups) {
-		if sources := uniqueDuplicateSources(index.groups[key]); len(sources) >= 2 {
+	for _, key := range sortedDuplicateKeys(sets) {
+		if sources := uniqueDuplicateSources(sets[key]); len(sources) >= minimum {
 			groups = append(groups, duplicateGroup{key, sources})
 		}
 	}
@@ -140,33 +144,30 @@ func sortedDuplicateKeys(groups map[string][]Source) []string {
 }
 
 func (a *engine) reportDuplicateGroup(group duplicateGroup) error {
-	c, err := a.duplicateCase(group)
-	if err != nil {
+	threshold := int(a.config.Counts["duplicate-tokens"])
+	return a.reportCopies(group, a.repetitionCure(group.sources), func(c *Case, sources []Source) []Clue {
+		return []Clue{c.metric("duplicate-tokens", sources[0].Detail.Value).compare(threshold, ">=").supportedBy(sources), c.fragmentCount(sources)}
+	})
+}
+
+func (a *engine) reportCopies(group duplicateGroup, cure string, clues func(*Case, []Source) []Clue) error {
+	first := group.sources[0]
+	id, raw := identity("duplicate-code", first.File, first.Detail.Subject, group.key)
+	if err := a.claimIdentity(id, raw); err != nil {
 		return err
 	}
-	c.duplicateEvidence(group.sources, int(a.config.Counts["duplicate-tokens"]))
-	c.everyCopy(a, group.sources, a.repetitionCure(group.sources))
+	c := caseFromSource("duplicate-code", a.config.Severity["duplicate-code"], first)
+	c.ID = id
+	c.Receipts = []any{}
+	appendSources(c, group.sources)
+	c.Clues = append(c.Clues, clues(c, group.sources)...)
+	c.everyCopy(a, group.sources, cure)
 	a.report.Cases = append(a.report.Cases, *c)
 	return nil
 }
 
-func (a *engine) duplicateCase(group duplicateGroup) (*Case, error) {
-	first := group.sources[0]
-	id, raw := identity("duplicate-code", first.File, first.Detail.Subject, group.key)
-	if err := a.claimIdentity(id, raw); err != nil {
-		return nil, err
-	}
-	c := caseFromSource("duplicate-code", a.config.Severity["duplicate-code"], first)
-	c.ID = id
-	return c, nil
-}
-
-func (c *Case) duplicateEvidence(sources []Source, threshold int) {
-	c.Receipts = []any{}
-	appendSources(c, sources)
-	c.Clues = append(c.Clues,
-		c.metric("duplicate-tokens", sources[0].Detail.Value).compare(threshold, ">=").supportedBy(sources),
-		c.metric("duplicate-fragments", len(sources)).supportedBy(sources))
+func (c *Case) fragmentCount(sources []Source) Clue {
+	return c.metric("duplicate-fragments", len(sources)).supportedBy(sources)
 }
 
 func (c *Case) everyCopy(a *engine, sources []Source, cure string) {
