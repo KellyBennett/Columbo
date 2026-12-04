@@ -2,6 +2,7 @@ package columbo
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/mibk/dupl/suffixtree"
@@ -134,6 +135,7 @@ func (index *duplicateIndex) reportGroup(key string, sources []Source) error {
 	c := caseFromSource("duplicate-code", index.engine.config.Severity["duplicate-code"], first)
 	c.ID = id
 	c.duplicateEvidence(sources, index.threshold)
+	c.everyCopy(index.engine, sources)
 	index.engine.report.Cases = append(index.engine.report.Cases, *c)
 	return nil
 }
@@ -144,4 +146,14 @@ func (c *Case) duplicateEvidence(sources []Source, threshold int) {
 	c.Clues = append(c.Clues,
 		c.metric("duplicate-tokens", sources[0].Detail.Value).compare(threshold, ">=").supportedBy(sources),
 		c.metric("duplicate-fragments", len(sources)).supportedBy(sources))
+}
+
+func (c *Case) everyCopy(a *engine, sources []Source) {
+	cure := a.repetitionCure(sources)
+	for _, s := range sources {
+		c.Failures = append(c.Failures, a.repetitionFailure(s, cure))
+	}
+	if len(sources) >= extractionWelcomeCopies {
+		c.Avoid = slices.DeleteFunc(c.Avoid, func(line string) bool { return line == boilerplateAvoid })
+	}
 }

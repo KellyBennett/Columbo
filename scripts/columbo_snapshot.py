@@ -42,6 +42,7 @@ class Failure:
     line: int
     quote: str
     cure: str
+    end_line: int = 0
 
 
 @contextlib.contextmanager
@@ -89,9 +90,10 @@ class Snapshot:
     def failures(self, case_id):
         if self.version < 10:
             return []
-        return [Failure(row["check_id"], row["ask"], row["path"], row["start_line"], row["quote"], row["cure"])
+        return [Failure(row["check_id"], row["ask"], row["path"], row["start_line"], row["quote"], row["cure"],
+                        row["end_line"])
                 for row in self.db.execute("""
-                    SELECT x.check_id,x.ask,f.path,x.start_line,x.quote,x.cure
+                    SELECT x.check_id,x.ask,f.path,x.start_line,x.end_line,x.quote,x.cure
                     FROM case_failures x JOIN files f ON f.id=x.file_id
                     WHERE x.case_id=? ORDER BY x.ordinal
                 """, (case_id,))]

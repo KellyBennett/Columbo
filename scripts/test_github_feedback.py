@@ -27,6 +27,7 @@ LONG_FUNCTION = "C-b10bccb46b"
 FEATURE_ENVY = "C-4063b2b57c"
 DEPENDENCIES = "C-4fb5041cb7"
 COLLABORATOR_ASK = "Is the collaborator received rather than built?"
+REPETITION_ASK = "Is the code free of repetition?"
 
 
 def rename_case(path, old, new):
@@ -44,13 +45,14 @@ def edit(path, *statements):
             db.execute(*statement) if isinstance(statement, tuple) else db.execute(statement)
 
 
-def add_failure(path, case_id, ordinal, line, quote, check="LC-1", ask=COLLABORATOR_ASK, cure="Inject Dependency."):
+def add_failure(path, case_id, ordinal, line, quote, check="LC-1", ask=COLLABORATOR_ASK, cure="Inject Dependency.",
+                end_line=None):
     edit(path, ("""
         INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,
                                   start_offset,end_offset,quote,cure)
         SELECT c.id,?,?,?,'construction',d.file_id,?,?,0,0,?,? FROM cases c
         JOIN declarations d ON d.id=c.primary_declaration_id WHERE c.id=?
-    """, (ordinal, check, ask, line, line, quote, cure, case_id)))
+    """, (ordinal, check, ask, line, end_line or line, quote, cure, case_id)))
 
 
 def downgrade_to_version_9(path):
@@ -315,6 +317,18 @@ class FeedbackTests(unittest.TestCase):
         edit(self.head, "UPDATE case_failures SET file_id=(SELECT id FROM files WHERE path='store/client.go')")
         body = self.rendered(DEPENDENCIES)
         self.assertIn(f"- {COLLABORATOR_ASK} `store/client.go` line 7: `` x := `raw` ``. Cure: Inject Dependency.\n", body)
+
+    def test_a_failure_spanning_lines_names_the_range(self):
+        add_failure(self.head, DEPENDENCIES, 0, 12, "func First(items []int) int {", check="EC-2",
+                    ask=REPETITION_ASK, cure="Extract Function.", end_line=20)
+        add_failure(self.head, DEPENDENCIES, 1, 30, "func Second(items []int) int {", check="EC-2",
+                    ask=REPETITION_ASK, cure="Extract Function.", end_line=38)
+        edit(self.head, "INSERT INTO files(path) VALUES ('second.go')",
+             "UPDATE case_failures SET file_id=(SELECT id FROM files WHERE path='second.go') WHERE ordinal=1")
+        body = self.rendered(DEPENDENCIES)
+        self.assertIn(f"- {REPETITION_ASK} Lines 12 to 20: `func First(items []int) int {{`. Cure: Extract Function.\n"
+                      f"- {REPETITION_ASK} `second.go` lines 30 to 38: `func Second(items []int) int {{`. "
+                      "Cure: Extract Function.", body)
 
     def test_finding_comment_carries_marker_evidence_and_reaction_prompt(self):
         pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])

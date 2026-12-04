@@ -207,8 +207,13 @@ def code_span(text):
     return f"{fence}{padding}{text}{padding}{fence}"
 
 
+def lines_text(start, end):
+    return f"lines {start} to {end}" if end > start else f"line {start}"
+
+
 def failure_text(failure, case_path):
-    where = f"Line {failure.line}" if failure.path == case_path else f"`{failure.path}` line {failure.line}"
+    lines = lines_text(failure.line, failure.end_line)
+    where = lines.capitalize() if failure.path == case_path else f"`{failure.path}` {lines}"
     cure = failure.cure if failure.cure.endswith(".") else failure.cure + "."
     return f"{failure.ask} {where}: {code_span(failure.quote)}. Cure: {cure}"
 
