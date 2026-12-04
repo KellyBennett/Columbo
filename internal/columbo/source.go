@@ -33,6 +33,11 @@ type file struct {
 	excluded  bool
 	pkg       *packages.Package
 }
+type sourceDeclaration interface {
+	ref() DeclarationRef
+	declReceipt() Source
+}
+
 type declaration struct {
 	syntax                           *subjectSyntax
 	file                             *file
@@ -534,7 +539,7 @@ func (a *engine) target(obj *types.Func) *declaration {
 }
 
 func (a *engine) Analyze() (Report, error) {
-	for _, stage := range []func() error{a.findDuplicates, a.inspectDeclarations, a.generatedExclusions, a.clumps, a.cosmetic, a.duplicates, a.twinLiterals, a.methodFamilies, a.repeatedVariants, a.selectionUses, a.forwarders, a.comments, a.suppressions} {
+	for _, stage := range []func() error{a.findDuplicates, a.inspectDeclarations, a.generatedExclusions, a.clumps, a.cosmetic, a.duplicates, a.twinLiterals, a.methodFamilies, a.repeatedVariants, a.selectionUses, a.forwarders, a.comments, a.literalLayouts, a.suppressions} {
 		if e := stage(); e != nil {
 			return Report{}, e
 		}
@@ -724,6 +729,7 @@ func (a *engine) collectDeclarationEvidence() {
 	selection.addRoles(a.report.Roles)
 	selection.addAdvisories(a.report)
 	a.report.Declarations = append(append(selection.declarations(a.declarations), selection.packageClauses(a.files)...), selection.structDeclarations(a.files)...)
+	a.report.Declarations = append(a.report.Declarations, selection.nonFunctionDeclarations(a.files, a.report.Declarations)...)
 }
 func (selection evidenceSelection) addCase(c Case) {
 	for _, support := range c.SupportingDeclarations {

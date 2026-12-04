@@ -14,12 +14,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 11
+const SchemaVersion = 12
 const oldestReadableSchemaVersion = 9
 const SQLiteApplicationID = 0x434c4d42
 
 var schemaAdditions = map[int][]string{10: {"case_failures", "source_config_adapter_patterns", "source_config_adapters"}}
-var schemaSmellAdditions = map[int][]string{11: {"forwarding-function"}}
+var schemaSmellAdditions = map[int][]string{11: {"forwarding-function"}, 12: {"struct-literal-layout"}}
 
 //go:embed schema.sql
 var sqliteSchema string

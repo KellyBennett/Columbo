@@ -537,3 +537,23 @@ func (h *sqliteHarness) writeHistoricalVersion(version int) {
 	_, err = db.Exec(string(schema) + fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=%d; INSERT INTO report(id,schema_version,columbo_version) VALUES (1,%d,'v%d');", SQLiteApplicationID, version, version, version))
 	require.NoError(h.T, err)
 }
+
+func TestSQLiteRendersPopulatedVersion11Snapshot(t *testing.T) {
+	h := newSQLiteHarness(t)
+	h.writeHistoricalVersion(11)
+	h.mutation(`INSERT INTO files(id,path) VALUES (1,'source.go');
+INSERT INTO declarations(id,file_id,symbol,start_line,end_line,start_offset,end_offset) VALUES (1,1,'fixture.Forward',2,3,16,40);
+INSERT INTO cases(id,ordinal,primary_declaration_id,smell,verdict,suppressed,start_line,end_line,why,diagnosis)
+VALUES ('C-v11',0,1,'forwarding-function','WARN',0,2,3,'forwarded inputs','inline this function');
+INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,start_offset,end_offset,quote,cure)
+VALUES ('C-v11',0,'FF-1','Does this function add behavior?','forwarding-call',1,2,2,16,30,'return target(input)','Inline Function.');`)
+	reader, err := OpenSnapshot(h.path)
+	require.NoError(t, err)
+	defer reader.Close()
+	summary, exitCode, err := RenderSnapshot(reader.Queries(), h.path)
+	require.NoError(t, err)
+	require.Zero(t, exitCode)
+	require.Contains(t, string(summary), "CASE C-v11 fixture.Forward source.go:2-3")
+	require.Contains(t, string(summary), "forwarding-function")
+	require.Contains(t, string(summary), "return target(input)")
+}
