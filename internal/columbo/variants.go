@@ -10,6 +10,7 @@ import (
 const variantSmell = "repeated-variant-decision"
 
 type variantSite struct {
+	kind     variantDomainKind
 	node     ast.Node
 	domain   string
 	owner    *declaration
@@ -84,7 +85,7 @@ func (scanner *variantScanner) scan(body *ast.BlockStmt) {
 	ast.Inspect(body, scanner.visit)
 }
 func (scanner *variantScanner) visit(node ast.Node) bool {
-	site := variantSite{owner: scanner.owner, info: scanner.info, facts: variantTypeFacts{scanner.info}, arms: map[string][]Source{}}
+	site := variantSite{owner: scanner.owner, info: scanner.info, facts: variantTypeFacts{scanner.info}}
 	if site.interpret(node, scanner.tails) && len(site.arms) >= 2 {
 		scanner.record(site, node)
 	}
@@ -109,18 +110,39 @@ func variantChainTails(body *ast.BlockStmt) map[*ast.IfStmt]bool {
 	return tails
 }
 
+type variantDomainKind interface {
+	interpret(s *variantSite, node ast.Node, tails map[*ast.IfStmt]bool) bool
+}
+
+type valueDomainKind struct{}
+type typeDomainKind struct{}
+
+var variantDomainKinds = []variantDomainKind{valueDomainKind{}, typeDomainKind{}}
+
 func (s *variantSite) interpret(node ast.Node, tails map[*ast.IfStmt]bool) bool {
-	switch n := node.(type) {
-	case *ast.SwitchStmt:
-		return s.valueSwitch(n)
-	case *ast.TypeSwitchStmt:
-		return s.typeSwitch(n)
-	case *ast.IfStmt:
-		if !tails[n] {
-			return s.ifChain(n)
+	for _, kind := range variantDomainKinds {
+		attempt := variantSite{kind: kind, owner: s.owner, info: s.info, facts: s.facts, arms: map[string][]Source{}}
+		if kind.interpret(&attempt, node, tails) {
+			*s = attempt
+			return true
 		}
 	}
 	return false
+}
+
+func (valueDomainKind) interpret(s *variantSite, node ast.Node, tails map[*ast.IfStmt]bool) bool {
+	switch n := node.(type) {
+	case *ast.SwitchStmt:
+		return s.valueSwitch(n)
+	case *ast.IfStmt:
+		return !tails[n] && s.ifChain(n)
+	}
+	return false
+}
+
+func (typeDomainKind) interpret(s *variantSite, node ast.Node, _ map[*ast.IfStmt]bool) bool {
+	n, ok := node.(*ast.TypeSwitchStmt)
+	return ok && s.typeSwitch(n)
 }
 
 func valueVariantDomain(t types.Type) string {
