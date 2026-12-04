@@ -141,17 +141,19 @@ func (a *engine) packageClumpSites() clumpSitesByPackage {
 		}
 	}
 	for _, f := range a.files {
-		if !a.takesPart(f, clumpSmell) {
-			continue
-		}
-		for _, s := range f.structDeclarations() {
-			if !s.wireContract() {
-				out.add(f, s.clumpSite())
-			}
+		if a.takesPart(f, clumpSmell) {
+			out.addStructs(f)
 		}
 	}
 	for _, sites := range out {
 		sort.Slice(sites, func(i, j int) bool { return sites[i].before(sites[j]) })
 	}
 	return out
+}
+func (p clumpSitesByPackage) addStructs(f *file) {
+	for _, s := range f.structDeclarations() {
+		if !s.wireContract() {
+			p.add(f, s.clumpSite())
+		}
+	}
 }
