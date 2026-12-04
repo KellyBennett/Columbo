@@ -36,10 +36,10 @@ func (a *engine) dependencyFailures(d *declaration) []Failure {
 
 func (c dependencyCheck) failure(site dependencySite) Failure {
 	source := site.file.receipt(site.kind, site.node.Pos(), site.node.End(), Detail{Subject: c.id})
-	return Failure{Check: c.id, Ask: c.ask, Source: source, Quote: site.file.quote(site.node), Cure: c.cure}
+	return Failure{Check: c.id, Ask: c.ask, Source: source, Quote: site.file.quoteNode(site.node), Cure: c.cure}
 }
 
-func (f *file) quote(n ast.Node) string {
+func (f *file) quoteNode(n ast.Node) string {
 	text := string(f.data[f.tf.Offset(n.Pos()):f.tf.Offset(n.End())])
 	line, _, _ := strings.Cut(text, "\n")
 	return strings.TrimSpace(line)
