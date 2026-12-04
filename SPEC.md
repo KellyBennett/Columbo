@@ -342,6 +342,54 @@ Provisional entries are permitted during dogfooding. Before public v1 release, e
 - **Resolution:** Revised so the literal is a subject. `redteam/chi-long-function` went from survived to killed: the moved body is reported as long-function and high-cognitive-complexity on `middleware.redirectSlashes`. Red-team kills rose from 2 to 3 of 14 and no other red-team status changed. Natural cases were unchanged on cobra (136), chi (133), BurntSushi/toml (191) and google/uuid (31), and Columbo's own self-check kept the same 54 case IDs. Function literals nested in other initializers, such as map or struct literals and conversions like `http.HandlerFunc(func(...) {...})`, remain outside analysis.
 - **Required regression coverage:** `TestFunctionLiteralVariableMatchesItsFunctionTwin` (the same cases, metrics and IDs as the function-declaration twin), `TestGroupedMultiNameAndParenthesizedFunctionLiteralVariablesAreSubjects`, `TestShortFunctionLiteralVariableHasNoCases`, `TestFunctionLiteralVariableIsNotAHelperCandidate`, `TestFunctionLiteralVariableAcceptsSuppression`, `TestSuppressionOnMultiNameFunctionLiteralVariableIsFatal` and `TestNestedFunctionLiteralsInOtherInitializersAreNotSubjects`.
 
+### SK-001: the composition root is outside most rules
+
+- **Status:** `revised`.
+- **Decision:** Declarations in a package named `main`, or in a package whose import path has a `cmd` segment, take part only in `prose-comment` and `duplicate-code`. The exempt set is data (`compositionRootSmells`), read by the one scope check every rule asks.
+- **Rationale:** Wiring code trips metrics with nothing to cure. In a seeded random sample of 60 posted findings from one private Go service, 6 of the 10 under `cmd/` were post-less. Duplicate code stays on because repeated seed fixtures still cost a coordinated edit; prose comments stay on because the comment policy does not depend on package role.
+- **Applicability:** No case carries this note; skipped declarations produce no case.
+- **Review note:** "Declarations in the composition root are outside every rule except prose-comment and duplicate-code."
+- **Human-review prompt:** "Show the human the composition-root findings a run no longer reports. Discuss whether any of them named a change that would have improved the code."
+- **Required evidence:** The post-less rate of composition-root findings in a graded pilot sample, from issue #107's audit.
+- **Resolution:** Revised from analyzing every package alike. Accepted price: up to 3 worked findings under `cmd/` in the audited sample are no longer reported.
+- **Required regression coverage:** `TestCompositionRootSkipsMetricRules` (a library package and a `cmdline` package fail; `package main` and a `cmd/.../wiring` package pass), `TestCompositionRootKeepsProseCommentsAndDuplicates`, `TestCompositionRootDeclarationsAreNotClumpOccurrences` and `TestCompositionRootDeclarationsAreNotVariantSites`.
+
+### SK-002: a function returning one literal is not a long function
+
+- **Status:** `revised`.
+- **Decision:** Long Function skips a function whose body is exactly one `return` statement with one result that is a composite literal, possibly parenthesized. `&T{...}`, a literal assigned to a variable first, or any other statement keeps the rule on.
+- **Rationale:** Go has no constant slices or maps, so returning a fresh literal is how a package exposes an immutable table. Lifting the literal into a package `var` to shorten the function would make a mutable global.
+- **Applicability:** No case carries this note; a skipped function produces no Long Function case.
+- **Review note:** "A function that only returns one composite literal is a literal table, not a long function."
+- **Human-review prompt:** "Show the human the literal table. Discuss whether its entries belong in a data file or in code."
+- **Required evidence:** Literal-table findings graded post-less in issue #107's audit.
+- **Resolution:** Revised from counting every function body. The other rules still see the function.
+- **Required regression coverage:** `TestLongFunctionSkipsOneLiteralCatalog` (the returned catalog literal passes; the same entries appended in a loop fail).
+
+### SK-003: JSON wire structs are not Data Clump occurrences
+
+- **Status:** `revised`.
+- **Decision:** Data Clump does not count a struct declaration as an occurrence when it has at least one field and every field carries a `json` tag. Function signatures and other structs in the same package still count.
+- **Rationale:** Wire contracts change for different reasons than the domain values that happen to share their names. Merging request structs into a shared parameter object couples independent API shapes.
+- **Applicability:** No case carries this note; a wire struct is absent from every case's support.
+- **Review note:** "A struct whose every field has a json tag is a wire contract and does not count toward a data clump."
+- **Human-review prompt:** "Show the human the wire structs that share members. Discuss whether the shared members are one domain value the handlers should convert to."
+- **Required evidence:** JSON wire-struct findings graded post-less in issue #107's audit.
+- **Resolution:** Revised from counting every named struct declaration.
+- **Required regression coverage:** `TestClumpSkipsJSONWireStructs` (three json-tagged request structs pass; the same structs tagged for `db` fail; one json-tagged struct beside three signatures with the same members fails with only the signatures as support).
+
+### SK-004: field mappers are not Feature Envy
+
+- **Status:** `revised`.
+- **Decision:** Feature Envy keeps its access threshold as the trigger. After it triggers, the case is dropped when the declaration is a field mapper as defined under Feature Envy: every output of the single struct value it builds is a constant or derived from exactly one input field.
+- **Rationale:** A row-to-domain mapper reads many fields of one input by design. Moving it onto the row type couples the storage type to the domain type, which is no better. A mapper that decides an output from several input fields holds a real decision and stays reported.
+- **Applicability:** No case carries this note; a field mapper produces no Feature Envy case.
+- **Review note:** "A function that only copies one input's fields into one built value is a field mapper, not envy."
+- **Human-review prompt:** "Show the human the mapper and the type it reads. Discuss whether any output hides a decision that belongs with that type."
+- **Required evidence:** Field-mapper findings graded post-less in issue #107's audit.
+- **Resolution:** Revised from reporting every declaration past the threshold. Deferred: issue #107 makes the multi-field expression the case's first quoted failure; the classifier returns that expression, and quoting waits for the failure data shape.
+- **Required regression coverage:** `TestFeatureEnvySkipsFieldMappers` (a row-to-domain mapper that converts ids to strings, maps a nil foreign id to `""` and sets a list to an empty list passes, in both the literal and assign-after-literal shapes; the same mapper with an eligibility field decided from status, age and suspension fails).
+
 ## Advisory evidence
 
 Every analysis MUST collect choice-set and nested field-decision evidence and persist it in the same SQLite transaction as other findings. The recognition contracts are [choice-set evidence](docs/choice-set-evidence.md) and [nested field-decision evidence](docs/tangle-evidence.md). No collector-specific enablement or output flags, JSON sidecars, or alternative publication path exist.
@@ -439,9 +487,13 @@ Dependency source sites are defined as follows: foreign package object reference
 
 Each rule's guidance is the deterministic template below plus the rule's misfactorings, and each case may add failures (see Case). A rule's leads stay generic and are never tailored to one finding.
 
+### Rule scope
+
+One check decides whether a file's declarations take part in a rule. A file in an excluded or generated file never takes part. A file in the **composition root** takes part only in `prose-comment` and `duplicate-code`. The composition root is every package named `main` and every package whose import path has a segment exactly equal to `cmd`, so `example.com/app/cmd/tool/wiring` is in it and `example.com/app/cmdline` is not. Composition-root declarations produce no declaration cases, and they are not occurrences for Data Clump or sites for Repeated Variant Decision or Selection + Use Coupling. SK-001 records the decision.
+
 ### Long Function
 
-Trigger when counted source lines > `function-lines` (default 10). Leads must emphasize cohesive responsibilities and ownership. Avoid guidance must explicitly reject arbitrary helper extraction solely to reduce lines.
+Trigger when counted source lines > `function-lines` (default 10). Leads must emphasize cohesive responsibilities and ownership. Avoid guidance must explicitly reject arbitrary helper extraction solely to reduce lines. A function whose body is a single `return` of one composite literal, possibly parenthesized, is skipped (SK-002).
 
 ### Long Parameter List
 
@@ -469,11 +521,13 @@ A receiver value is identified lexically by a variable object and an optional fi
 
 Own accesses are selections directly attributed to the declared receiver variable. Its field-path values are foreign groups if their immediate type qualifies. A function without a receiver is evaluated the same way with zero own accesses, so moving a body onto a receiver it never reads cannot change the verdict, and leaving envious code as a free function does not hide it. Skip nested function-literal bodies. A foreign group triggers at >= feature-envy-foreign-accesses AND >= feature-envy-ratio times own accesses. Zero own accesses satisfies the ratio once the foreign minimum is met. Produce one case containing every qualifying group, sorted by first access position then canonical expression string; do not choose only the largest group. Provide every contributing selector range and separate counts for own and each qualifying foreign group.
 
+A triggered declaration is a **field mapper**, and produces no case, when it only copies input fields into one struct value it builds (SK-004). Inputs are the receiver and parameters; an input field is a field selection rooted at an input, read through any pointer dereference. The body must be a sequence of local assignments, local `var` declarations, `x.F = v` assignments to a local, and `if` statements whose condition compares one input field with `nil` and whose branches hold only those statements; it must end in `return` of one value that is a struct composite literal, optionally behind `&`, or a local assigned exactly once from one. Every output (each literal element and each later `x.F = v` value) must read at most one input field, counting the fields named by enclosing nil checks, and be built only from constants, `nil`, composite literals of such values, input-field reads, locals holding such values, conversions, method calls, and calls to declared functions. Any other output shape, or an output reading two or more input fields, keeps the case; the classifier also returns that expression so a later change can quote it.
+
 The ownership lead depends on where each qualifying group's named type is declared. A type declared in the subject's package gets the move-toward-owner lead. A type declared in another package, or a predeclared type, gets the wrap-or-narrow lead instead, because Go cannot add methods to it. A case with both kinds carries both leads. Qualification and verdict never depend on where the type lives.
 
 ### Data Clump
 
-Within each source package import path, consider finding-subject declarations' parameter multisets, function-literal variables included, and package-level named struct type declarations' field multisets; each is an occurrence, and its parameters or fields are its members. Type aliases and blank-named types are not struct type declarations. An element is a member's loose name with its canonical type, so a shared name with a different type, or a shared type under a different name, does not match. The loose name is the name with a trailing "ID" or "Id" trimmed when it follows a lowercase letter or digit, then lowercased, so orgID, orgId and org share the loose name org, while id, avoid, uuid and UUID keep their own. Receivers, unnamed and blank parameters, embedded and blank fields, and context.Context members do not contribute; they say nothing about which values travel together. A member whose type is an interface after resolving aliases, and is not a type parameter, uses the literal type part "interface", so members with the same loose name match whenever both are interfaces, while an interface and a concrete type never match. Each declaration location is one distinct occurrence even if signatures are identical; exclude test files and excluded/generated declarations, and include bodyless declarations.
+Within each source package import path, consider finding-subject declarations' parameter multisets, function-literal variables included, and package-level named struct type declarations' field multisets; each is an occurrence, and its parameters or fields are its members. Type aliases and blank-named types are not struct type declarations. An element is a member's loose name with its canonical type, so a shared name with a different type, or a shared type under a different name, does not match. The loose name is the name with a trailing "ID" or "Id" trimmed when it follows a lowercase letter or digit, then lowercased, so orgID, orgId and org share the loose name org, while id, avoid, uuid and UUID keep their own. Receivers, unnamed and blank parameters, embedded and blank fields, and context.Context members do not contribute; they say nothing about which values travel together. A member whose type is an interface after resolving aliases, and is not a type parameter, uses the literal type part "interface", so members with the same loose name match whenever both are interfaces, while an interface and a concrete type never match. Each declaration location is one distinct occurrence even if signatures are identical; exclude test files and excluded/generated declarations, and include bodyless declarations. A struct declaration with at least one field, every field (embedded fields included) carrying a `json` struct tag, is a wire contract and is not an occurrence (SK-003); a field tagged only for another encoding keeps the struct an occurrence.
 
 Use the canonical type normalization in Metric definitions. For multiset M, support S(M) consists of declarations containing at least M's multiplicity of every element. It qualifies when |M| >= data-clump-size and |S(M)| >= data-clump-occurrences. Candidates are closed multisets: M is a candidate only if no strict multiset superset N has S(N) = S(M). Report a qualifying candidate M only if no other qualifying candidate is a strict sub-multiset of M. Nested qualifying candidates always overlap, because a superset's support is contained in its subset's, so they are one clump family; the reported minimal candidate names the shared core and its support already lists every site of every superset. Thus {A,B,C} in four declarations and {A,B,C,D} in three produces one case over {A,B,C} with four supporting declarations when the minimum support is three, and {A,B,C} with identical support to {A,B,C,D} produces one case over {A,B,C,D}.
 

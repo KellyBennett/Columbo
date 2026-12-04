@@ -154,6 +154,38 @@ func TestClumpCountsStructFieldsAndMatchesInterfaces(t *testing.T) {
 	require.NotContains(t, c.Leads, primitiveClumpLead)
 }
 
+func wireStruct(name, tag string) string {
+	field := func(member, key string) string {
+		if tag == "" {
+			return member + "\n"
+		}
+		return member + " `" + tag + `:"` + key + `"` + "`\n"
+	}
+	return "type " + name + " struct {\n" + field("OrgID string", "org_id") + field("SectionID string", "section_id") + field("TermID string", "term_id") + "}\n"
+}
+
+func TestClumpSkipsJSONWireStructs(t *testing.T) {
+	signatures := "func Enroll(orgID, sectionID, termID string) {}\nfunc Drop(orgID, sectionID, termID string) {}\nfunc Notify(orgID, sectionID, termID string) {}\n"
+	for _, x := range []struct {
+		name, source string
+		want         []string
+	}{
+		{"json-tagged-structs-pass", wireStruct("EnrollRequest", "json") + wireStruct("DropRequest", "json") + wireStruct("NotifyRequest", "json"), nil},
+		{"other-tags-fail", wireStruct("EnrollRequest", "db") + wireStruct("DropRequest", "db") + wireStruct("NotifyRequest", "db"), []string{"fixture.DropRequest", "fixture.EnrollRequest", "fixture.NotifyRequest"}},
+		{"signatures-beside-a-json-struct-fail", wireStruct("EnrollRequest", "json") + signatures, []string{"fixture.Drop", "fixture.Enroll", "fixture.Notify"}},
+	} {
+		t.Run(x.name, func(raw *testing.T) {
+			h := &testHarness{T: raw}
+			r := h.investigate(h.fixture("package fixture\n"+x.source), clumpConfig())
+			if x.want == nil {
+				require.Empty(raw, r.Cases)
+				return
+			}
+			require.Equal(raw, x.want, supportSymbols(h.one(r, clumpSmell)))
+		})
+	}
+}
+
 func TestSnapshotStoresStructAnchoredClump(t *testing.T) {
 	h := &testHarness{T: t}
 	db := h.snapshot(h.investigate(h.fixture(fieldClumpSource), clumpConfig()))

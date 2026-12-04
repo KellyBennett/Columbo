@@ -131,22 +131,29 @@ func (s clumpSite) before(other clumpSite) bool {
 type clumpSitesByPackage map[string][]clumpSite
 
 func (p clumpSitesByPackage) add(f *file, site clumpSite) {
-	if f.included {
-		p[f.packagePath()] = append(p[f.packagePath()], site)
-	}
+	p[f.packagePath()] = append(p[f.packagePath()], site)
 }
 func (a *engine) packageClumpSites() clumpSitesByPackage {
 	out := clumpSitesByPackage{}
 	for _, d := range a.declarations {
-		out.add(d.file, d.clumpSite())
+		if a.takesPart(d.file, clumpSmell) {
+			out.add(d.file, d.clumpSite())
+		}
 	}
 	for _, f := range a.files {
-		for _, s := range f.structDeclarations() {
-			out.add(f, s.clumpSite())
+		if a.takesPart(f, clumpSmell) {
+			out.addStructs(f)
 		}
 	}
 	for _, sites := range out {
 		sort.Slice(sites, func(i, j int) bool { return sites[i].before(sites[j]) })
 	}
 	return out
+}
+func (p clumpSitesByPackage) addStructs(f *file) {
+	for _, s := range f.structDeclarations() {
+		if !s.wireContract() {
+			p.add(f, s.clumpSite())
+		}
+	}
 }

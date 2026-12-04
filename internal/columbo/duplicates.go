@@ -9,6 +9,8 @@ import (
 	"github.com/mibk/dupl/syntax/golang"
 )
 
+const duplicateSmell = "duplicate-code"
+
 type duplicateIndex struct {
 	engine    *engine
 	tree      *suffixtree.STree
@@ -19,7 +21,7 @@ type duplicateIndex struct {
 }
 
 func (a *engine) duplicates() error {
-	if a.config.Severity["duplicate-code"] == "off" {
+	if a.config.Severity[duplicateSmell] == "off" {
 		return nil
 	}
 	index := &duplicateIndex{engine: a, tree: suffixtree.New(), files: map[string]*file{}, groups: map[string][]Source{}, threshold: int(a.config.Counts["duplicate-tokens"])}
@@ -32,7 +34,7 @@ func (a *engine) duplicates() error {
 
 func (index *duplicateIndex) build() error {
 	for _, f := range index.engine.files {
-		if f.included {
+		if index.engine.takesPart(f, duplicateSmell) {
 			if err := index.addFile(f); err != nil {
 				return err
 			}
@@ -127,11 +129,11 @@ func sortedDuplicateKeys(groups map[string][]Source) []string {
 
 func (index *duplicateIndex) reportGroup(key string, sources []Source) error {
 	first := sources[0]
-	id, raw := identity("duplicate-code", first.File, first.Detail.Subject, key)
+	id, raw := identity(duplicateSmell, first.File, first.Detail.Subject, key)
 	if err := index.engine.claimIdentity(id, raw); err != nil {
 		return err
 	}
-	c := caseFromSource("duplicate-code", index.engine.config.Severity["duplicate-code"], first)
+	c := caseFromSource(duplicateSmell, index.engine.config.Severity[duplicateSmell], first)
 	c.ID = id
 	c.duplicateEvidence(sources, index.threshold)
 	index.engine.report.Cases = append(index.engine.report.Cases, *c)
