@@ -275,27 +275,26 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual({("create-review", "services/api/all.go", 26), ("create-review", "services/api/all.go", 14)},
                          set(pull_request.writes))
 
-    def posted_prose_comment(self, *added_lines):
-        rename_case(self.base, PROSE_COMMENT, "C-0000000002")
+    def prose_comment_case(self):
         add_failure(self.head, PROSE_COMMENT, 1, 7, "// Retries only once.", check="PC-2", ask=CONSTRAINT_ASK,
                     cure="Carry it in a type, name or guard, with a test.")
-        pull_request = FakePullRequest([dict(filename="comments.go", patch=patch_adding(*added_lines))])
-        self.run_feedback(pull_request)
-        _, _, comment, _ = pull_request.finding(PROSE_COMMENT)
-        return comment
+        return self.cases()[PROSE_COMMENT]
 
     def test_a_prose_comment_finding_lands_on_the_first_comment_the_pull_request_added(self):
-        comment = self.posted_prose_comment(7, 9)
-        self.assertEqual(("comments.go", 7), (comment["path"], comment["line"]))
-        self.require_order(comment["body"], "**Columbo: prose-comment**",
+        case = self.prose_comment_case()
+        self.assertEqual(feedback.LineAnchor("comments.go", 7),
+                         feedback.anchor(case, {"comments.go": frozenset({7, 9})}))
+        body = feedback.render(feedback.Finding(case, feedback.Change.INTRODUCED))
+        self.require_order(body, "**Columbo: prose-comment**",
                            f"- {NARRATION_ASK} Line 3: `// This intentional omission needs an executable regression test.`. Cure: Delete it.",
                            f"- {CONSTRAINT_ASK} Line 7: `// Retries only once.`. Cure: Carry it in a type, name or guard, with a test.",
                            f"**{feedback.LEADS_TITLE}**")
-        self.assertNotIn("PC-", comment["body"])
+        self.assertNotIn("PC-", body)
 
     def test_a_prose_comment_finding_falls_back_to_the_package_clause_when_no_comment_was_added(self):
-        comment = self.posted_prose_comment(5)
-        self.assertEqual(("comments.go", 1), (comment["path"], comment["line"]))
+        case = self.prose_comment_case()
+        self.assertEqual(feedback.LineAnchor("comments.go", 1),
+                         feedback.anchor(case, {"comments.go": frozenset({5})}))
 
     def test_a_line_github_refuses_falls_back_to_a_file_comment(self):
         pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))], reject_lines=True)

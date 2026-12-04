@@ -54,7 +54,7 @@ func fixedCure(text string) func(string, testPins) string {
 }
 func constraintCure(text string, pins testPins) string {
 	if test := pins.pinning(text); test != "" {
-		return "Delete it. " + test + " already pins it."
+		return "Inspect " + test + " and verify it enforces this rule before deleting the comment. Otherwise carry it in a type, name or guard, with a test."
 	}
 	return "Carry it in a type, name or guard, with a test."
 }

@@ -53,7 +53,7 @@ fixed patterns. The kinds are one ordered table in
 
 | Kind | Check | Detected by | Cure |
 |---|---|---|---|
-| Constraint | PC-2 | the words `must`, `never`, `only`, `unless`, `always`, `do not`, in any case | "Delete it. *TestName* already pins it." when a package test names an identifier the comment mentions; otherwise "Carry it in a type, name or guard, with a test." |
+| Constraint | PC-2 | the words `must`, `never`, `only`, `unless`, `always`, `do not`, in any case | Inspect a candidate test and verify it enforces the rule before deleting the comment. Otherwise carry the rule in a type, name or guard, with a test. |
 | Provenance | PC-1 | a ticket or spec id such as `ABC-123` (not `UTF-8` or `SHA-256`), a `file:line` citation such as `ledger/post.go:118`, or a date such as `2026-03-14` or `3/14/26` | "Delete it. The commit message carries provenance." |
 | Narration | PC-3 | anything else | "Delete it." |
 
@@ -61,13 +61,17 @@ Constraint comes first, so a comment that matches both constraint and
 provenance patterns is a constraint: the rule it states still needs a home
 after the ticket id is gone.
 
-The constraint cure looks for a test that already pins the rule. It reads every
+The constraint cure looks for a candidate test to inspect. It reads every
 `_test.go` file in the comment's package directory, including external
 `_test` packages, and records which `Test*` function first names each
 package-level identifier of the analyzed package. Files are read in name order
 and functions in source order. The first identifier in the comment text that a
 test names decides the cure. A test file that cannot be read or parsed adds no
 names; it never fails the analysis. Test files stay outside the analysis scope.
+The lookup matches names without resolving shadowed identifiers, checking
+assertions, or applying test build constraints and signatures. A matching name
+does not prove that the test runs or protects the rule. The cure asks the reader
+to verify coverage before deleting the comment.
 
 Each kind has a plain-word question, posted in place of its check id:
 

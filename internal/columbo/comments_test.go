@@ -203,12 +203,21 @@ func TestAConstraintCitingProvenanceIsAConstraint(t *testing.T) {
 	require.Equal(t, []triaged{{"PC-2", constraintAsk, "// Never retry here; see PAY-482.", carryIt}}, got)
 }
 
-func TestAConstraintAPackageTestPinsNamesTheTest(t *testing.T) {
+func TestAConstraintNamesACandidateTestToInspect(t *testing.T) {
 	source := "package fixture\n// Limit must stay below 10.\nvar Limit = 9\n// Retries only once.\nvar Retries = 1\n"
 	tests := "package fixture\nimport \"testing\"\nfunc helper() int { return Retries }\n" +
 		"func TestLimitStaysSmall(t *testing.T) { if Limit >= 10 { t.Fatal(Limit) } }\n"
 	require.Equal(t, []triaged{
-		{"PC-2", constraintAsk, "// Limit must stay below 10.", "Delete it. TestLimitStaysSmall already pins it."},
+		{"PC-2", constraintAsk, "// Limit must stay below 10.", "Inspect TestLimitStaysSmall and verify it enforces this rule before deleting the comment. Otherwise carry it in a type, name or guard, with a test."},
 		{"PC-2", constraintAsk, "// Retries only once.", carryIt},
 	}, commentFailures(t, source, tests))
+}
+
+func TestAConstraintDoesNotClaimAMatchingNameProvesCoverage(t *testing.T) {
+	for _, body := range []string{"Limit := 100; _ = Limit", "t.Log(Limit)"} {
+		source := "package fixture\n// Limit must stay below 10.\nvar Limit = 9\n"
+		tests := "package fixture\nimport \"testing\"\nfunc TestUnrelated(t *testing.T) { " + body + " }\n"
+		require.Equal(t, []triaged{{"PC-2", constraintAsk, "// Limit must stay below 10.",
+			"Inspect TestUnrelated and verify it enforces this rule before deleting the comment. Otherwise carry it in a type, name or guard, with a test."}}, commentFailures(t, source, tests))
+	}
 }
