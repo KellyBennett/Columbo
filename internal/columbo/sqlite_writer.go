@@ -166,6 +166,7 @@ func (w *snapshotWriter) writeCaseEvidence(c Case) {
 		w.caseDeclaration(c.ID, d.Declaration, d.Role)
 	}
 	w.writeGuidance(c)
+	w.writeFailures(c)
 	w.writeClusters(c)
 	w.writeReceipts(c)
 	w.writeClues(c)
@@ -189,6 +190,16 @@ func (w *snapshotWriter) writeGuidance(c Case) {
 			})
 		}
 	}
+}
+func (w *snapshotWriter) writeFailures(c Case) {
+	for ordinal, f := range c.Failures {
+		params := f.snapshotFailure(c.ID, ordinal, w.file(f.Source.File))
+		w.exec(func() error { return w.queries.InsertFailure(context.Background(), params) })
+	}
+}
+func (f Failure) snapshotFailure(caseID string, ordinal int, fileID int64) snapshotdb.InsertFailureParams {
+	s := f.Source
+	return snapshotdb.InsertFailureParams{CaseID: caseID, Ordinal: int64(ordinal), CheckID: f.Check, Ask: f.Ask, SourceKind: s.Kind, FileID: fileID, StartLine: int64(s.StartLine), EndLine: int64(s.EndLine), StartOffset: int64(s.StartOffset), EndOffset: int64(s.EndOffset), Quote: f.Quote, Cure: f.Cure}
 }
 func (w *snapshotWriter) writeClusters(c Case) {
 	for ordinal, cluster := range c.Clusters {

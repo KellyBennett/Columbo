@@ -19,11 +19,14 @@ spec = importlib.util.spec_from_file_location("github_feedback", Path(__file__).
 feedback = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = feedback
 spec.loader.exec_module(feedback)
+columbo_snapshot = sys.modules["columbo_snapshot"]
 
 HEAD_SHA = "c" * 40
 PARAMETERS = "C-ad03ea5957"
 LONG_FUNCTION = "C-b10bccb46b"
 FEATURE_ENVY = "C-4063b2b57c"
+DEPENDENCIES = "C-4fb5041cb7"
+COLLABORATOR_ASK = "Is the collaborator received rather than built?"
 
 
 def rename_case(path, old, new):
@@ -39,6 +42,20 @@ def edit(path, *statements):
     with contextlib.closing(sqlite3.connect(path)) as db, db:
         for statement in statements:
             db.execute(*statement) if isinstance(statement, tuple) else db.execute(statement)
+
+
+def add_failure(path, case_id, ordinal, line, quote, check="LC-1", ask=COLLABORATOR_ASK, cure="Inject Dependency."):
+    edit(path, ("""
+        INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,
+                                  start_offset,end_offset,quote,cure)
+        SELECT c.id,?,?,?,'construction',d.file_id,?,?,0,0,?,? FROM cases c
+        JOIN declarations d ON d.id=c.primary_declaration_id WHERE c.id=?
+    """, (ordinal, check, ask, line, line, quote, cure, case_id)))
+
+
+def downgrade_to_version_9(path):
+    edit(path, "DROP TABLE case_failures", "PRAGMA ignore_check_constraints=ON",
+         "UPDATE report SET schema_version=9", "PRAGMA user_version=9")
 
 
 class FakePullRequest:
@@ -162,6 +179,24 @@ class FeedbackTests(unittest.TestCase):
     def cases(self, path=None):
         return feedback.read_cases(path or self.head, ".")
 
+    # Reading the snapshot
+
+    def test_failures_load_in_order_with_their_check(self):
+        add_failure(self.head, LONG_FUNCTION, 1, 20, "second := build()", check="EC-2")
+        add_failure(self.head, LONG_FUNCTION, 0, 14, "client := store.NewClient(cfg)")
+        with columbo_snapshot.open_snapshot(self.head) as snapshot:
+            failures = snapshot.failures(LONG_FUNCTION)
+            self.assertEqual([], snapshot.failures(PARAMETERS))
+        self.assertEqual([("LC-1", 14, "client := store.NewClient(cfg)"), ("EC-2", 20, "second := build()")],
+                         [(failure.check, failure.line, failure.quote) for failure in failures])
+        self.assertEqual(("all.go", COLLABORATOR_ASK, "Inject Dependency."), (failures[0].path, failures[0].ask, failures[0].cure))
+
+    def test_a_snapshot_written_before_failures_still_reads(self):
+        downgrade_to_version_9(self.head)
+        with columbo_snapshot.open_snapshot(self.head) as snapshot:
+            self.assertEqual([], snapshot.failures(LONG_FUNCTION))
+        self.assertIn(LONG_FUNCTION, self.cases())
+
     # What gets reported
 
     def test_only_introduced_and_worsened_cases_are_reported(self):
@@ -243,6 +278,43 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn(("create-review", "all.go", None), pull_request.writes)
 
     # The comment
+
+    def rendered(self, case_id):
+        return feedback.render(feedback.Finding(self.cases()[case_id], feedback.Change.INTRODUCED))
+
+    def require_order(self, body, *markers):
+        positions = [body.index(marker) for marker in markers]
+        self.assertEqual(sorted(positions), positions, markers)
+
+    def test_a_finding_leads_with_its_failures_and_counts_last(self):
+        add_failure(self.head, DEPENDENCIES, 0, 14, "client := store.NewClient(cfg)")
+        body = self.rendered(DEPENDENCIES)
+        case = self.cases()[DEPENDENCIES]
+        bullet = f"- {COLLABORATOR_ASK} Line 14: `client := store.NewClient(cfg)`. Cure: Inject Dependency."
+        self.require_order(body, f"**Columbo: excessive-dependencies** in `{case.symbol}` (introduced)",
+                           f"FAIL, case `{DEPENDENCIES}`.", bullet, f"**{feedback.LEADS_TITLE}**", "**Avoid**",
+                           case.why, case.diagnosis, case.metrics[0], "<details><summary>Evidence</summary>",
+                           feedback.READING_NOTE, feedback.REACTION_PROMPT)
+        self.assertNotIn("LC-1", body)
+
+    def test_a_finding_with_no_failures_keeps_every_section_in_the_new_order(self):
+        body = self.rendered(DEPENDENCIES)
+        case = self.cases()[DEPENDENCIES]
+        self.require_order(body, f"FAIL, case `{DEPENDENCIES}`.", f"**{feedback.LEADS_TITLE}**", "**Avoid**",
+                           case.why, case.diagnosis, case.metrics[0], "<details><summary>Evidence</summary>")
+        self.assertIn(f"FAIL, case `{DEPENDENCIES}`.\n\n**{feedback.LEADS_TITLE}**", body)
+
+    def test_avoid_lists_catalog_lines_then_misfactorings(self):
+        body = self.rendered(DEPENDENCIES)
+        self.require_order(body, "- Treating a lower dependency score as proof of a better design.",
+                           "- Moving construction into a helper the unit still calls.")
+
+    def test_a_failure_elsewhere_names_its_file_and_quotes_backticks_safely(self):
+        edit(self.head, "INSERT INTO files(path) VALUES ('store/client.go')")
+        add_failure(self.head, DEPENDENCIES, 0, 7, "x := `raw`", cure="Inject Dependency")
+        edit(self.head, "UPDATE case_failures SET file_id=(SELECT id FROM files WHERE path='store/client.go')")
+        body = self.rendered(DEPENDENCIES)
+        self.assertIn(f"- {COLLABORATOR_ASK} `store/client.go` line 7: `` x := `raw` ``. Cure: Inject Dependency.\n", body)
 
     def test_finding_comment_carries_marker_evidence_and_reaction_prompt(self):
         pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])

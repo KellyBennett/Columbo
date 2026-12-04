@@ -82,6 +82,21 @@ type CaseDeclaration struct {
 	Role          string
 }
 
+type CaseFailure struct {
+	CaseID      string
+	Ordinal     int64
+	CheckID     string
+	Ask         string
+	SourceKind  string
+	FileID      int64
+	StartLine   int64
+	EndLine     int64
+	StartOffset int64
+	EndOffset   int64
+	Quote       string
+	Cure        string
+}
+
 type CaseGuidance struct {
 	CaseID  string
 	Kind    string

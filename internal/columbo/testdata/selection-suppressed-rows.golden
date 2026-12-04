@@ -20,6 +20,8 @@
 [case_declarations] case_id | declaration_id | role
 "C-92ebcdd20a" | 1 | "primary"
 
+[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+
 [case_guidance] case_id | kind | ordinal | item
 "C-92ebcdd20a" | "avoid" | 0 | "Moving only the switch into a helper that still exposes concrete implementation details to the caller."
 "C-92ebcdd20a" | "avoid" | 1 | "Wrapping the concrete implementations in another facade solely to reduce the finding."
@@ -143,7 +145,7 @@
 [refactoring_stages] id | ordinal | name | task | state | pending_definition | issue_count
 
 [report] id | schema_version | columbo_version
-1 | 9 | "test"
+1 | 10 | "test"
 
 [role_candidate_case_links] candidate_id | case_id
 "R-13c7183a8f36ed220d942e71d72b3d4c70ae26913b36591c2ecf7a54fc1bac91" | "C-92ebcdd20a"
