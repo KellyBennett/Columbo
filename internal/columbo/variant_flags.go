@@ -12,13 +12,13 @@ type flagDomainKind struct{}
 
 var kindFlagFailure = Failure{Check: "HC-4", Ask: "Is a kind modeled as a type rather than a flag?", Cure: "Replace Conditional with Polymorphism."}
 
-func (flagDomainKind) interpret(s *variantSite, node ast.Node, tails map[*ast.IfStmt]bool) bool {
+func (flagDomainKind) interpret(s *variantSite, node ast.Node, syntax variantSyntax) bool {
 	decision := flagDecision{site: s}
 	switch n := node.(type) {
 	case *ast.SwitchStmt:
 		return decision.switchStmt(n)
 	case *ast.IfStmt:
-		return !tails[n] && decision.ifChain(n)
+		return !syntax.tails[n] && !syntax.filters[n] && decision.ifChain(n)
 	}
 	return false
 }

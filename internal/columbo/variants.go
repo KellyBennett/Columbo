@@ -3,6 +3,7 @@ package columbo
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"sort"
 )
@@ -67,10 +68,10 @@ func sortedVariantDomains(domains map[string][]variantSite) []string {
 }
 
 type variantScanner struct {
-	owner *declaration
-	info  *types.Info
-	tails map[*ast.IfStmt]bool
-	sites []variantSite
+	owner  *declaration
+	info   *types.Info
+	syntax variantSyntax
+	sites  []variantSite
 }
 
 func collectVariantSites(d *declaration, domains map[string][]variantSite) {
@@ -81,12 +82,12 @@ func collectVariantSites(d *declaration, domains map[string][]variantSite) {
 	}
 }
 func (scanner *variantScanner) scan(body *ast.BlockStmt) {
-	scanner.tails = variantChainTails(body)
+	scanner.syntax = variantSyntax{tails: variantChainTails(body), filters: variantLoopFilters(body)}
 	ast.Inspect(body, scanner.visit)
 }
 func (scanner *variantScanner) visit(node ast.Node) bool {
 	site := variantSite{owner: scanner.owner, info: scanner.info, facts: variantTypeFacts{scanner.info}}
-	if site.interpret(node, scanner.tails) && len(site.arms) >= 2 {
+	if site.interpret(node, scanner.syntax) && len(site.arms) >= 2 {
 		scanner.record(site, node)
 	}
 	return true
@@ -95,6 +96,42 @@ func (scanner *variantScanner) record(site variantSite, node ast.Node) {
 	site.node = node
 	site.decision = scanner.owner.source("variant-decision", node.Pos(), node.End(), Detail{Subject: site.domain})
 	scanner.sites = append(scanner.sites, site)
+}
+
+type variantSyntax struct {
+	tails   map[*ast.IfStmt]bool
+	filters map[*ast.IfStmt]bool
+}
+
+func variantLoopFilters(body *ast.BlockStmt) map[*ast.IfStmt]bool {
+	filters := map[*ast.IfStmt]bool{}
+	ast.Inspect(body, func(node ast.Node) bool {
+		for _, stmt := range loopBody(node) {
+			if branch, ok := stmt.(*ast.IfStmt); ok && branch.Else == nil && (len(loopBody(node)) == 1 || skipsIteration(branch)) {
+				filters[branch] = true
+			}
+		}
+		return true
+	})
+	return filters
+}
+
+func loopBody(node ast.Node) []ast.Stmt {
+	switch loop := node.(type) {
+	case *ast.RangeStmt:
+		return loop.Body.List
+	case *ast.ForStmt:
+		return loop.Body.List
+	}
+	return nil
+}
+
+func skipsIteration(branch *ast.IfStmt) bool {
+	if len(branch.Body.List) != 1 {
+		return false
+	}
+	jump, ok := branch.Body.List[0].(*ast.BranchStmt)
+	return ok && jump.Tok == token.CONTINUE
 }
 
 func variantChainTails(body *ast.BlockStmt) map[*ast.IfStmt]bool {
@@ -111,7 +148,7 @@ func variantChainTails(body *ast.BlockStmt) map[*ast.IfStmt]bool {
 }
 
 type variantDomainKind interface {
-	interpret(s *variantSite, node ast.Node, tails map[*ast.IfStmt]bool) bool
+	interpret(s *variantSite, node ast.Node, syntax variantSyntax) bool
 	failures(group variantGroup) []Failure
 }
 
@@ -120,10 +157,10 @@ type typeDomainKind struct{}
 
 var variantDomainKinds = []variantDomainKind{valueDomainKind{}, typeDomainKind{}, flagDomainKind{}}
 
-func (s *variantSite) interpret(node ast.Node, tails map[*ast.IfStmt]bool) bool {
+func (s *variantSite) interpret(node ast.Node, syntax variantSyntax) bool {
 	for _, kind := range variantDomainKinds {
 		attempt := variantSite{kind: kind, owner: s.owner, info: s.info, facts: s.facts, arms: map[string][]Source{}}
-		if kind.interpret(&attempt, node, tails) {
+		if kind.interpret(&attempt, node, syntax) {
 			*s = attempt
 			return true
 		}
@@ -131,12 +168,12 @@ func (s *variantSite) interpret(node ast.Node, tails map[*ast.IfStmt]bool) bool 
 	return false
 }
 
-func (valueDomainKind) interpret(s *variantSite, node ast.Node, tails map[*ast.IfStmt]bool) bool {
+func (valueDomainKind) interpret(s *variantSite, node ast.Node, syntax variantSyntax) bool {
 	switch n := node.(type) {
 	case *ast.SwitchStmt:
 		return s.valueSwitch(n)
 	case *ast.IfStmt:
-		return !tails[n] && s.ifChain(n)
+		return !syntax.tails[n] && s.ifChain(n)
 	}
 	return false
 }
@@ -144,7 +181,7 @@ func (valueDomainKind) interpret(s *variantSite, node ast.Node, tails map[*ast.I
 func (valueDomainKind) failures(variantGroup) []Failure { return nil }
 func (typeDomainKind) failures(variantGroup) []Failure  { return nil }
 
-func (typeDomainKind) interpret(s *variantSite, node ast.Node, _ map[*ast.IfStmt]bool) bool {
+func (typeDomainKind) interpret(s *variantSite, node ast.Node, _ variantSyntax) bool {
 	n, ok := node.(*ast.TypeSwitchStmt)
 	return ok && s.typeSwitch(n)
 }

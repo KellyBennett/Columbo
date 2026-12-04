@@ -18,6 +18,7 @@ func TestKindFlagAcceptance(t *testing.T) {
 		{"string-kind-switch", "func Area(s Shape) float64 {switch s.Kind {case \"circle\": return s.R*s.R; case \"square\": return s.W*s.H}; return 0}\nfunc Perimeter(s Shape) float64 {switch s.Kind {case \"circle\": return s.R; case \"square\": return s.W+s.H}; return 0}\n", "switch s.Kind {"},
 		{"string-kind-if-chain", "func Area(s Shape) float64 {if s.Kind == \"circle\" {return s.R*s.R} else if s.Kind == \"square\" {return s.W*s.H}; return 0}\nfunc Perimeter(s Shape) float64 {if \"circle\" == s.Kind {return s.R} else if s.Kind == \"square\" {return s.W+s.H}; return 0}\n", "if s.Kind == \"circle\" {"},
 		{"kind-rewritten-as-one-trait", "func Area(s Shape) float64 {if s.Round {return s.R*s.R}; return s.W*s.H}\nfunc Perimeter(s Shape) float64 {if !s.Round {return s.W+s.H}; return s.R}\n", "if s.Round {"},
+		{"trait-dispatch-in-loops", "func Area(ss []Shape) (t float64) {for _, s := range ss {if s.Round {t += s.R} else {t += s.W}}; return}\nfunc Perimeter(ss []Shape) (t float64) {for _, s := range ss {if s.Round {t += s.R} else {t += s.H}}; return}\n", "if s.Round {"},
 		{"kind-rewritten-as-trait-switch", "func Area(s Shape) float64 {switch {case s.Round: return s.R*s.R; case s.Square: return s.W*s.H}; return 0}\nfunc Perimeter(s *Shape) float64 {if s.Round {return s.R} else if s.Square {return s.W+s.H}; return 0}\n", "case s.Round:"},
 	}
 	for _, scenario := range cases {
@@ -42,6 +43,7 @@ func TestKindFlagPasses(t *testing.T) {
 		{"one-string-comparison-per-site", "func Area(s Shape) float64 {if s.Kind == \"circle\" {return s.R*s.R}; return 0}\nfunc Perimeter(s Shape) float64 {if s.Kind == \"circle\" {return s.R}; return 0}\n"},
 		{"bool-parameter", "func Area(round bool) int {if round {return 1}; return 2}\nfunc Perimeter(round bool) int {if round {return 1}; return 2}\n"},
 		{"string-parameter", "func Area(kind string) int {switch kind {case \"a\": return 1; case \"b\": return 2}; return 0}\nfunc Perimeter(kind string) int {switch kind {case \"a\": return 1; case \"b\": return 2}; return 0}\n"},
+		{"loop-filters", "func Rounds(ss []Shape) (n int) {for _, s := range ss {if !s.Round {continue}; n++}; return}\nfunc Count(ss []Shape) (n int) {for _, s := range ss {if s.Round {n++}}; return}\n"},
 		{"mixed-condition", "func Area(s Shape) float64 {if s.Round && s.R > 1 {return s.R*s.R}; return 0}\nfunc Perimeter(s Shape) float64 {if s.Round && s.R > 1 {return s.R}; return 0}\n"},
 	}
 	for _, scenario := range cases {
