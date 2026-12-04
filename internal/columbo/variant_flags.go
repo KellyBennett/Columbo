@@ -56,7 +56,7 @@ func (d flagDecision) switchStmt(n *ast.SwitchStmt) bool {
 	if n.Tag == nil {
 		return d.site.switchArms(n.Body, d.condition)
 	}
-	field, ok := d.field(n.Tag, plainStringType)
+	field, ok := d.field(n.Tag, flagType)
 	return ok && d.site.switchArms(n.Body, func(expr ast.Expr) bool { return d.constant(field, expr) })
 }
 
@@ -78,8 +78,7 @@ func (d flagDecision) condition(expr ast.Expr) bool {
 	}
 	field, ok := d.field(expr, booleanType)
 	if ok {
-		d.arm(field, "true", expr)
-		d.arm(field, "false", expr)
+		d.booleanArms(field, expr)
 	}
 	return ok
 }
@@ -88,21 +87,33 @@ func (d flagDecision) binary(e *ast.BinaryExpr) bool {
 	switch e.Op {
 	case token.LAND, token.LOR:
 		return d.condition(e.X) && d.condition(e.Y)
-	case token.EQL:
+	case token.EQL, token.NEQ:
 		discriminant, value := d.site.equalityOperands(e)
-		field, ok := d.field(discriminant, plainStringType)
-		return ok && d.constant(field, value)
+		field, ok := d.field(discriminant, flagType)
+		return ok && (e.Op == token.EQL || booleanType(field.Type())) && d.constant(field, value)
 	}
 	return false
 }
 
 func (d flagDecision) constant(field *types.Var, expr ast.Expr) bool {
 	value := d.site.info.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
+	if value == nil {
 		return false
 	}
-	d.arm(field, value.ExactString(), expr)
+	switch value.Kind() {
+	case constant.Bool:
+		d.booleanArms(field, expr)
+	case constant.String:
+		d.arm(field, value.ExactString(), expr)
+	default:
+		return false
+	}
 	return true
+}
+
+func (d flagDecision) booleanArms(field *types.Var, expr ast.Expr) {
+	d.arm(field, "true", expr)
+	d.arm(field, "false", expr)
 }
 
 func (d flagDecision) arm(field *types.Var, value string, expr ast.Expr) {
@@ -170,6 +181,10 @@ func booleanType(t types.Type) bool {
 
 func plainStringType(t types.Type) bool {
 	return types.Identical(t, types.Typ[types.String])
+}
+
+func flagType(t types.Type) bool {
+	return booleanType(t) || plainStringType(t)
 }
 
 func (f *file) modulePackage(p *types.Package) bool {
