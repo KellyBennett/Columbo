@@ -37,13 +37,17 @@ func flagDecisionHeader(node ast.Node) (token.Pos, token.Pos) {
 	case *ast.IfStmt:
 		return n.Pos(), n.Body.Lbrace + 1
 	case *ast.SwitchStmt:
-		if n.Tag == nil && len(n.Body.List) > 0 {
-			clause := n.Body.List[0].(*ast.CaseClause)
-			return clause.Pos(), clause.Colon + 1
-		}
-		return n.Pos(), n.Body.Lbrace + 1
+		return switchHeader(n)
 	}
 	return node.Pos(), node.End()
+}
+
+func switchHeader(n *ast.SwitchStmt) (token.Pos, token.Pos) {
+	if n.Tag == nil && len(n.Body.List) > 0 {
+		clause := n.Body.List[0].(*ast.CaseClause)
+		return clause.Pos(), clause.Colon + 1
+	}
+	return n.Pos(), n.Body.Lbrace + 1
 }
 
 type flagDecision struct{ site *variantSite }
@@ -106,19 +110,33 @@ func (d flagDecision) arm(field *types.Var, value string, expr ast.Expr) {
 }
 
 func (d flagDecision) field(expr ast.Expr, accept func(types.Type) bool) (*types.Var, bool) {
+	selection := d.fieldSelection(expr)
+	if selection == nil || !accept(selection.Obj().Type()) {
+		return nil, false
+	}
+	domain, ok := d.ownerDomain(selection.Recv())
+	return selection.Obj().(*types.Var), ok && d.sameDomain(domain)
+}
+
+func (d flagDecision) fieldSelection(expr ast.Expr) *types.Selection {
 	selector, ok := unparen(expr).(*ast.SelectorExpr)
 	if !ok {
-		return nil, false
+		return nil
 	}
 	selection := d.site.info.Selections[selector]
-	if selection == nil || selection.Kind() != types.FieldVal || !accept(selection.Obj().Type()) {
-		return nil, false
+	if selection == nil || selection.Kind() != types.FieldVal {
+		return nil
 	}
-	owner, ok := flagOwner(selection.Recv())
-	if !ok || !d.site.owner.file.modulePackage(owner.Obj().Pkg()) {
-		return nil, false
+	return selection
+}
+
+func (d flagDecision) ownerDomain(recv types.Type) (string, bool) {
+	owner, ok := flagOwner(recv)
+	file := d.site.owner.file
+	if !ok || !file.modulePackage(owner.Obj().Pkg()) {
+		return "", false
 	}
-	return selection.Obj().(*types.Var), d.sameDomain("flag:" + d.site.owner.file.packagePath() + ":" + canonicalType(owner, nil))
+	return "flag:" + file.packagePath() + ":" + canonicalType(owner, nil), true
 }
 
 func (d flagDecision) sameDomain(domain string) bool {
