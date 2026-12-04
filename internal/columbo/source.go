@@ -65,6 +65,7 @@ type engine struct {
 	calls        map[*ast.CallExpr]*declaration
 	callOwner    map[*ast.CallExpr]*declaration
 	interfaces   []types.Type
+	adapters     adapterPackages
 	identities   map[string]string
 	report       Report
 }
@@ -105,6 +106,7 @@ func (a *engine) loadUniverse(patterns []string) error {
 	}
 	a.findPrivate()
 	a.findInterfaces(pkgs)
+	a.adapters = findAdapters(pkgs, a.config.Adapters)
 	a.findCalls()
 	return nil
 }

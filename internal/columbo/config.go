@@ -20,6 +20,7 @@ type Config struct {
 	History    bool
 	MaxCommits int64
 	Exclude    []string
+	Adapters   []string
 }
 
 func (c Config) clone() Config {
@@ -27,11 +28,12 @@ func (c Config) clone() Config {
 	c.Counts = maps.Clone(c.Counts)
 	c.Ratios = maps.Clone(c.Ratios)
 	c.Exclude = slices.Clone(c.Exclude)
+	c.Adapters = slices.Clone(c.Adapters)
 	return c
 }
 
 func Defaults() Config {
-	c := Config{map[string]string{}, map[string]int64{"function-lines": 10, "parameters": 4, "cognitive-complexity": 7, "dependencies": 7, "private-type-files": 3, "feature-envy-foreign-accesses": 6, "data-clump-size": 3, "data-clump-occurrences": 3, "cosmetic-min-helpers": 2, "duplicate-tokens": 50, "repeated-variant-sites": 2, "repeated-variant-variants": 2, "selection-use-implementations": 2}, map[string]float64{"feature-envy-ratio": 2, "cosmetic-dependency-overlap": .5, "cosmetic-parameter-overlap": .75}, true, true, 500, []string{"**/*_generated.go", "**/vendor/**"}}
+	c := Config{map[string]string{}, map[string]int64{"function-lines": 10, "parameters": 4, "cognitive-complexity": 7, "dependencies": 7, "private-type-files": 3, "feature-envy-foreign-accesses": 6, "data-clump-size": 3, "data-clump-occurrences": 3, "cosmetic-min-helpers": 2, "duplicate-tokens": 50, "repeated-variant-sites": 2, "repeated-variant-variants": 2, "selection-use-implementations": 2}, map[string]float64{"feature-envy-ratio": 2, "cosmetic-dependency-overlap": .5, "cosmetic-parameter-overlap": .75}, true, true, 500, []string{"**/*_generated.go", "**/vendor/**"}, nil}
 	for _, s := range smells {
 		c.Severity[s] = "fail"
 	}
@@ -107,11 +109,12 @@ func mappingSetter(set func(*Config, string, *yaml.Node) error) configSetter {
 }
 
 var configSections = map[string]configSetter{
-	"version":    func(_ *Config, node *yaml.Node) error { return configVersion(node) },
-	"severity":   mappingSetter((*Config).setSeverity),
-	"thresholds": mappingSetter((*Config).setThreshold),
-	"history":    mappingSetter((*Config).setHistory),
-	"exclude":    (*Config).setExclude,
+	"version":          func(_ *Config, node *yaml.Node) error { return configVersion(node) },
+	"severity":         mappingSetter((*Config).setSeverity),
+	"thresholds":       mappingSetter((*Config).setThreshold),
+	"history":          mappingSetter((*Config).setHistory),
+	"exclude":          (*Config).setExclude,
+	"adapter-packages": (*Config).setAdapters,
 }
 
 func (c *Config) set(key string, value *yaml.Node) error {
@@ -210,27 +213,35 @@ func (c *Config) setMaxCommits(v *yaml.Node) error {
 	return nil
 }
 func (c *Config) setExclude(v *yaml.Node) error {
-	if v.Kind != yaml.SequenceNode {
-		return fmt.Errorf("exclude must be a sequence")
+	globs, e := globSequence(v, "exclude", "exclusion")
+	if e == nil {
+		c.Exclude = globs
 	}
-	c.Exclude = []string{}
-	for _, x := range v.Content {
-		if e := c.addExclude(x); e != nil {
-			return e
-		}
-	}
-	return nil
+	return e
 }
-func (c *Config) addExclude(v *yaml.Node) error {
-	s, e := str(v)
-	if e != nil {
-		return e
+func (c *Config) setAdapters(v *yaml.Node) error {
+	globs, e := globSequence(v, "adapter-packages", "adapter package")
+	if e == nil {
+		c.Adapters = globs
 	}
-	if !doublestar.ValidatePattern(s) {
-		return fmt.Errorf("invalid exclusion glob %q", s)
+	return e
+}
+func globSequence(v *yaml.Node, key, noun string) ([]string, error) {
+	if v.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf("%s must be a sequence", key)
 	}
-	c.Exclude = append(c.Exclude, s)
-	return nil
+	globs := []string{}
+	for _, x := range v.Content {
+		s, e := str(x)
+		if e != nil {
+			return nil, e
+		}
+		if !doublestar.ValidatePattern(s) {
+			return nil, fmt.Errorf("invalid %s glob %q", noun, s)
+		}
+		globs = append(globs, s)
+	}
+	return globs, nil
 }
 func validateYAML(node *yaml.Node) error {
 	if err := validateYAMLNode(node); err != nil {
