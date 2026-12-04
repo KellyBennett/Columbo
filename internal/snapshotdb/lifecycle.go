@@ -14,8 +14,11 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 9
+const SchemaVersion = 10
+const oldestReadableSchemaVersion = 9
 const SQLiteApplicationID = 0x434c4d42
+
+var schemaAdditions = map[int][]string{10: {"case_failures"}}
 
 //go:embed schema.sql
 var sqliteSchema string
@@ -74,7 +77,7 @@ func (w *Writer) begin() error {
 }
 func (w *Writer) Queries() Querier { return w.queries }
 func (w *Writer) Complete() error {
-	if err := validateSnapshotReport(w.queries); err != nil {
+	if err := validateSnapshotReport(w.queries, SchemaVersion); err != nil {
 		return err
 	}
 	if err := validateSnapshotData(w.tx); err != nil {
@@ -113,12 +116,34 @@ func openSnapshotDatabase(path string, readonly bool) (*sql.DB, error) {
 	return db, nil
 }
 func createSnapshotSchema(db snapshotQuery) error {
-	_, err := db.Exec(sqliteSchema)
-	if err != nil {
+	return createSnapshotSchemaVersion(db, SchemaVersion)
+}
+func createSnapshotSchemaVersion(db snapshotQuery, version int) error {
+	ddl := strings.Replace(sqliteSchema, reportVersionCheck(SchemaVersion), reportVersionCheck(version), 1)
+	if _, err := db.Exec(ddl); err != nil {
 		return err
 	}
-	_, err = db.Exec(fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=%d", SQLiteApplicationID, SchemaVersion))
+	if err := dropLaterAdditions(db, version); err != nil {
+		return err
+	}
+	_, err := db.Exec(fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=%d", SQLiteApplicationID, version))
 	return err
+}
+func reportVersionCheck(version int) string {
+	return fmt.Sprintf("CHECK (schema_version = %d)", version)
+}
+func dropLaterAdditions(db snapshotQuery, version int) error {
+	for later := version + 1; later <= SchemaVersion; later++ {
+		for _, table := range schemaAdditions[later] {
+			if _, err := db.Exec("DROP TABLE " + table); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+func readableSchemaVersion(version int) bool {
+	return version >= oldestReadableSchemaVersion && version <= SchemaVersion
 }
 
 type snapshotQuery interface {
@@ -128,36 +153,37 @@ type snapshotQuery interface {
 }
 
 func validateSnapshot(db *sql.DB) error {
-	if err := validateSnapshotIdentity(db); err != nil {
+	version, err := validateSnapshotIdentity(db)
+	if err != nil {
 		return err
 	}
-	if err := validateSnapshotSchema(db); err != nil {
+	if err := validateSnapshotSchema(db, version); err != nil {
 		return err
 	}
 	return validateSnapshotData(db)
 }
-func validateSnapshotIdentity(db *sql.DB) error {
+func validateSnapshotIdentity(db *sql.DB) (int, error) {
 	var applicationID, userVersion int
 	if err := db.QueryRow("PRAGMA application_id").Scan(&applicationID); err != nil {
-		return err
+		return 0, err
 	}
 	if applicationID != SQLiteApplicationID {
-		return fmt.Errorf("not a Columbo SQLite snapshot")
+		return 0, fmt.Errorf("not a Columbo SQLite snapshot")
 	}
 	if err := db.QueryRow("PRAGMA user_version").Scan(&userVersion); err != nil {
-		return err
+		return 0, err
 	}
-	if userVersion != SchemaVersion {
-		return fmt.Errorf("unsupported snapshot schema version %d", userVersion)
+	if !readableSchemaVersion(userVersion) {
+		return 0, fmt.Errorf("unsupported snapshot schema version %d", userVersion)
 	}
-	return validateSnapshotReport(snapshotQueries(db))
+	return userVersion, validateSnapshotReport(snapshotQueries(db), userVersion)
 }
-func validateSnapshotReport(queries Querier) error {
+func validateSnapshotReport(queries Querier, version int) error {
 	identity, err := queries.ReportIdentity(context.Background())
 	if err != nil {
 		return err
 	}
-	if identity.ReportCount != 1 || identity.SchemaVersion != SchemaVersion {
+	if identity.ReportCount != 1 || identity.SchemaVersion != int64(version) {
 		return fmt.Errorf("snapshot report identity does not match schema version")
 	}
 	return nil
@@ -224,20 +250,20 @@ func (v *snapshotValidation) foreignKeys() error {
 	}
 	return rows.Err()
 }
-func expectedSnapshotSchema() (map[string]string, error) {
+func expectedSnapshotSchema(version int) (map[string]string, error) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		return nil, err
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if err = createSnapshotSchema(db); err != nil {
+	if err = createSnapshotSchemaVersion(db, version); err != nil {
 		return nil, err
 	}
 	return snapshotSchemaObjects(db)
 }
-func validateSnapshotSchema(db snapshotQuery) error {
-	want, err := expectedSnapshotSchema()
+func validateSnapshotSchema(db snapshotQuery, version int) error {
+	want, err := expectedSnapshotSchema(version)
 	if err != nil {
 		return err
 	}

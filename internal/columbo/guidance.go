@@ -21,12 +21,36 @@ var adviceCatalog = map[string]advice{
 	"cosmetic-extraction":       {"Single-use helper sequences can retain the original procedure's coupling while hiding its metrics.", "{symbol} has helper clusters meeting the configured overlap conditions, and candidate expansion exceeds a configured metric limit; this may be cosmetic decomposition even if the helper names sound meaningful.", []string{"Review the qualifying helpers with their shared inputs and dependencies.", "Establish cohesive boundaries with distinct ownership and collaboration."}, []string{"Creating stepOne/stepTwo/stepThree helpers solely to satisfy metrics.", "Treating a meaningful name as proof of a meaningful boundary.", "Suppressing the case without documented justification."}},
 }
 
+type misfactoring struct {
+	Avoid   string
+	Sources []string
+}
+
+const misfactoringLimit = 3
+
+var misfactorings = map[string][]misfactoring{
+	"duplicate-code": {
+		{"Telling the copies apart with boolean flags.", []string{"audit-107-duplicate-code-1"}},
+		{"Merging the copies into a helper that takes two parameters of the same type.", []string{"audit-107-duplicate-code-2"}},
+	},
+	commentSmell:                {{"Putting deleted reasoning back as a comment elsewhere.", []string{"audit-107-prose-comment-1"}}},
+	"high-cognitive-complexity": {{"Turning a switch on a kind into several boolean traits.", []string{"audit-107-high-cognitive-complexity-1"}}},
+	"excessive-dependencies":    {{"Moving construction into a helper the unit still calls.", []string{"audit-107-excessive-dependencies-1"}}},
+}
+
 func guidance(c *Case) {
 	a := adviceCatalog[c.Smell]
 	c.Why = a.why
 	c.Diagnosis = strings.ReplaceAll(a.diagnosis, "{symbol}", c.Symbol)
 	c.Leads = append([]string{}, a.leads...)
-	c.Avoid = append([]string{}, a.avoid...)
+	c.Avoid = append(append([]string{}, a.avoid...), misfactoringAvoids(c.Smell)...)
+}
+func misfactoringAvoids(smell string) []string {
+	avoids := []string{}
+	for _, m := range misfactorings[smell] {
+		avoids = append(avoids, m.Avoid)
+	}
+	return avoids
 }
 
 var commentAdvice = advice{

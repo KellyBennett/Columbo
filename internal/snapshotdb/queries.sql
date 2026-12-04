@@ -22,6 +22,9 @@ INSERT OR IGNORE INTO case_declarations(case_id,declaration_id,role) VALUES (?,?
 -- name: InsertGuidance :exec
 INSERT INTO case_guidance(case_id,kind,ordinal,item) VALUES (?,?,?,?);
 
+-- name: InsertFailure :exec
+INSERT INTO case_failures(case_id,ordinal,check_id,ask,source_kind,file_id,start_line,end_line,start_offset,end_offset,quote,cure) VALUES (?,?,?,?,?,?,?,?,?,?,?,?);
+
 -- name: InsertCluster :execlastid
 INSERT INTO clusters(case_id,cluster_key,owner_declaration_id,file_id,ordinal) VALUES (?,?,?,?,?);
 

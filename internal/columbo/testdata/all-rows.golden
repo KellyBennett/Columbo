@@ -40,8 +40,11 @@
 "C-bd6e66f9ad" | 12 | "primary"
 "C-cf8ec1ee12" | 6 | "primary"
 
+[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+
 [case_guidance] case_id | kind | ordinal | item
 "C-3d6d2adfd3" | "avoid" | 0 | "Moving the same decision tree into trivial helpers solely to hide its score."
+"C-3d6d2adfd3" | "avoid" | 1 | "Turning a switch on a kind into several boolean traits."
 "C-3d6d2adfd3" | "lead" | 0 | "Clarify early exits and simplify nested decisions."
 "C-3d6d2adfd3" | "lead" | 1 | "Examine whether variants deserve meaningful abstractions."
 "C-4063b2b57c" | "avoid" | 0 | "Renaming or aliasing a collaborator solely to split the access count."
@@ -49,6 +52,7 @@
 "C-4063b2b57c" | "lead" | 1 | "Consider moving cohesive behavior toward the owner of that data."
 "C-4fb5041cb7" | "avoid" | 0 | "Introducing a facade or moving code solely to lower the dependency count."
 "C-4fb5041cb7" | "avoid" | 1 | "Treating a lower dependency score as proof of a better design."
+"C-4fb5041cb7" | "avoid" | 2 | "Moving construction into a helper the unit still calls."
 "C-4fb5041cb7" | "lead" | 0 | "Does the caller know details its dependency could own?"
 "C-4fb5041cb7" | "lead" | 1 | "Is policy repeated across boundaries?"
 "C-4fb5041cb7" | "lead" | 2 | "Are behavioral assumptions explicit in the contract?"
@@ -91,6 +95,7 @@
 "C-bd6e66f9ad" | "avoid" | 0 | "Deleting a comment that describes an untested invariant without first preserving that invariant in a regression test."
 "C-bd6e66f9ad" | "avoid" | 1 | "Disguising prose as a machine directive, generated code, or an unused string."
 "C-bd6e66f9ad" | "avoid" | 2 | "Writing tests that merely assert comment absence instead of the behavior the comment was intended to protect."
+"C-bd6e66f9ad" | "avoid" | 3 | "Putting deleted reasoning back as a comment elsewhere."
 "C-bd6e66f9ad" | "lead" | 0 | "If a comment preserves an intentional omission or guards against a future fix, write a regression test that fails when the unwanted behavior is introduced. Comments are not a reliable enforcement mechanism."
 "C-bd6e66f9ad" | "lead" | 1 | "Express intent through clear names, cohesive structure, and executable contracts; preserve useful design rationale in external documentation."
 "C-bd6e66f9ad" | "lead" | 2 | "Remove obsolete explanations and commented-out code after preserving any required behavior in tests."
@@ -621,7 +626,7 @@
 [refactoring_stages] id | ordinal | name | task | state | pending_definition | issue_count
 
 [report] id | schema_version | columbo_version
-1 | 9 | "test"
+1 | 10 | "test"
 
 [role_candidate_case_links] candidate_id | case_id
 "R-1472e00c1939847046a7e92bce14a195bb5f711750e4a1fd806bf29b693130e2" | "C-b06ec7d1d9"
