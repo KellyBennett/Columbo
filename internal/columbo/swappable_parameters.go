@@ -30,7 +30,7 @@ func (d *declaration) sameTypedParameterGroups() []sameTypedParameters {
 		key := canonicalType(p.typ, d.signature)
 		if groups[key] == nil {
 			order = append(order, key)
-			groups[key] = &sameTypedParameters{typeText: d.file.text(p.field.Type)}
+			groups[key] = &sameTypedParameters{typeText: strings.Join(strings.Fields(d.file.text(p.field.Type)), " ")}
 		}
 		groups[key].names = append(groups[key].names, p.displayName())
 	}

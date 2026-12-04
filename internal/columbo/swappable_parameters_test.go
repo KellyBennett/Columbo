@@ -1,6 +1,7 @@
 package columbo
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -10,6 +11,21 @@ func parameterListConfig() Config {
 	c := quiet()
 	c.Severity["long-parameter-list"] = "fail"
 	return c
+}
+
+func TestMultilineParameterFailuresCanBeSaved(t *testing.T) {
+	h := &testHarness{T: t}
+	dir := h.fixture("package fixture\nfunc Transfer(a, b struct {\n Value int\n}, c bool, d string, e []byte) {}\n")
+	report, err := Analyze(dir, []string{"./..."}, parameterListConfig())
+	require.NoError(t, err)
+	finding := h.one(report, "long-parameter-list")
+	require.Len(t, finding.Failures, 1)
+	require.Equal(t, "a struct { Value int }, b struct { Value int }", finding.Failures[0].Quote)
+	path := filepath.Join(t.TempDir(), "report.sqlite")
+	require.NoError(t, WriteSnapshot(path, report, "test"))
+	snapshot, err := OpenSnapshot(path)
+	require.NoError(t, err)
+	require.NoError(t, snapshot.Close())
 }
 
 func TestLongParameterListNamesSameTypedParameters(t *testing.T) {
