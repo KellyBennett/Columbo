@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var smells = []string{"long-function", "long-parameter-list", "high-cognitive-complexity", dependencySmell, "feature-envy", clumpSmell, "cosmetic-extraction", duplicateSmell, "repeated-variant-decision", selectionSmell, commentSmell}
+var smells = []string{"long-function", "long-parameter-list", "high-cognitive-complexity", dependencySmell, "feature-envy", clumpSmell, "cosmetic-extraction", duplicateSmell, "repeated-variant-decision", selectionSmell, commentSmell, literalLayoutSmell}
 
 func SmellIDs() []string { return slices.Clone(smells) }
 

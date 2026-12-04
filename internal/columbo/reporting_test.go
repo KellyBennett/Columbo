@@ -715,3 +715,38 @@ func TestAdvisoryCLIUsesOneSnapshot(t *testing.T) {
 		require.Equal(t, 2, rejected.code)
 	}
 }
+
+func TestStructLiteralLayoutConfigurationAndSnapshot(t *testing.T) {
+	h := &testHarness{T: t}
+	dir := h.fixture("package fixture\ntype Pair struct { A, B int }\nvar Value = Pair{A: 1, B: 2}\n")
+	require.Equal(t, "warn", Defaults().Severity[literalLayoutSmell])
+	configPath := filepath.Join(dir, "layout.yml")
+	for _, severity := range []string{"off", "warn", "fail"} {
+		require.NoError(t, os.WriteFile(configPath, []byte("severity:\n  struct-literal-layout: "+severity+"\n"), 0600))
+		loaded, err := LoadConfig(configPath, true)
+		require.NoError(t, err)
+		config := literalLayoutConfig()
+		config.Severity[literalLayoutSmell] = loaded.Severity[literalLayoutSmell]
+		report, err := Analyze(dir, []string{"./..."}, config)
+		require.NoError(t, err)
+		if severity == "off" {
+			require.Empty(t, report.Cases)
+			continue
+		}
+		c := h.one(report, literalLayoutSmell)
+		require.Equal(t, strings.ToUpper(severity), c.Verdict)
+		db := h.snapshot(report)
+		var smell, check, symbol string
+		require.NoError(t, db.QueryRow(`SELECT c.smell, f.check_id, d.symbol FROM cases c JOIN case_failures f ON f.case_id=c.id JOIN declarations d ON d.id=c.primary_declaration_id`).Scan(&smell, &check, &symbol))
+		require.Equal(t, []string{literalLayoutSmell, "SL-1", "fixture.Value"}, []string{smell, check, symbol})
+		summary, exitCode, err := RenderSnapshot(testDatabaseQueries(db), "report.sqlite")
+		require.NoError(t, err)
+		require.Contains(t, string(summary), literalLayoutSmell)
+		require.Contains(t, string(summary), "Does each named field have its own line?")
+		if severity == "warn" {
+			require.Equal(t, 0, exitCode)
+		} else {
+			require.Equal(t, 1, exitCode)
+		}
+	}
+}

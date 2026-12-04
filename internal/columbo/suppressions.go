@@ -12,18 +12,18 @@ var directiveRE = regexp.MustCompile(`^columbo:ignore[\t ]+([^\t ]+)[\t ]+--[\t 
 
 type suppressionScanner struct {
 	engine   *engine
-	attached map[*ast.Comment]*declaration
+	attached map[*ast.Comment]sourceDeclaration
 	seen     map[string]bool
 }
 type suppressionDirective struct {
 	file                 *file
 	comment              *ast.Comment
-	owner                *declaration
+	owner                sourceDeclaration
 	smell, justification string
 }
 
 func (a *engine) suppressions() error {
-	s := &suppressionScanner{engine: a, attached: map[*ast.Comment]*declaration{}, seen: map[string]bool{}}
+	s := &suppressionScanner{engine: a, attached: map[*ast.Comment]sourceDeclaration{}, seen: map[string]bool{}}
 	s.attachComments()
 	for _, f := range a.files {
 		if f.included {
@@ -35,15 +35,25 @@ func (a *engine) suppressions() error {
 	return nil
 }
 func (s *suppressionScanner) attachComments() {
+	for _, f := range s.engine.files {
+		if f.included {
+			for _, d := range f.valueDeclarations() {
+				s.attach(d, d.doc)
+			}
+		}
+	}
 	for _, d := range s.engine.declarations {
-		if d.file.included && d.syntax.doc != nil {
-			s.attachDeclaration(d)
+		if d.file.included {
+			s.attach(d, d.syntax.doc)
 		}
 	}
 }
-func (s *suppressionScanner) attachDeclaration(d *declaration) {
-	for _, c := range d.syntax.doc.List {
-		s.attached[c] = d
+func (s *suppressionScanner) attach(owner sourceDeclaration, doc *ast.CommentGroup) {
+	if doc == nil {
+		return
+	}
+	for _, c := range doc.List {
+		s.attached[c] = owner
 	}
 }
 func (s *suppressionScanner) scan(f *file) error {
@@ -96,6 +106,9 @@ func (d *suppressionDirective) parse(text string, config Config) error {
 	if _, ok := config.Severity[d.smell]; !ok || (d.smell == "data-clump" || d.smell == commentSmell) {
 		return d.invalid()
 	}
+	if _, value := d.owner.(valueDeclaration); value && d.smell != literalLayoutSmell {
+		return d.invalid()
+	}
 	d.justification = strings.TrimSpace(m[2])
 	if justificationLength(d.justification) < 10 || d.owner == nil {
 		return d.invalid()
@@ -123,7 +136,7 @@ func (d *suppressionDirective) key() string {
 	return fmt.Sprintf("%s:%d:%s", d.file.rel, d.owner.declReceipt().StartOffset, d.smell)
 }
 func (d *suppressionDirective) record() Suppression {
-	return Suppression{Smell: d.smell, Symbol: d.owner.symbol, File: d.file.rel, Line: d.file.line(d.comment.Pos()), Justification: d.justification}
+	return Suppression{Smell: d.smell, Symbol: d.owner.ref().Symbol, File: d.file.rel, Line: d.file.line(d.comment.Pos()), Justification: d.justification}
 }
 func (a *engine) applySuppression(s Suppression) {
 	for i := range a.report.Cases {

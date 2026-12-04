@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-var compositionRootSmells = map[string]bool{commentSmell: true, duplicateSmell: true}
+var compositionRootSmells = map[string]bool{commentSmell: true, duplicateSmell: true, literalLayoutSmell: true}
 
 func (a *engine) takesPart(f *file, smell string) bool {
 	return f.included && (compositionRootSmells[smell] || !f.compositionRoot())

@@ -9,6 +9,7 @@ type advice struct {
 
 var adviceCatalog = map[string]advice{
 	commentSmell:                commentAdvice,
+	literalLayoutSmell:          literalLayoutAdvice,
 	variantSmell:                variantAdvice,
 	selectionSmell:              selectionAdvice,
 	"duplicate-code":            {"Repeated syntax can hide shared policy and increase the cost of coordinated changes.", "The fragment anchored at {symbol} has matching Go AST structure elsewhere; names and literal values are ignored. This is a review lead, not proof of equivalent behavior.", []string{"Compare every duplicate-fragment receipt and identify knowledge that must change together.", "Share an operation only when the copies own the same policy."}, []string{boilerplateAvoid, "Treating structural similarity as semantic equivalence."}},

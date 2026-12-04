@@ -14,7 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 10
+const SchemaVersion = 11
 const oldestReadableSchemaVersion = 9
 const SQLiteApplicationID = 0x434c4d42
 
@@ -120,6 +120,9 @@ func createSnapshotSchema(db snapshotQuery) error {
 }
 func createSnapshotSchemaVersion(db snapshotQuery, version int) error {
 	ddl := strings.Replace(sqliteSchema, reportVersionCheck(SchemaVersion), reportVersionCheck(version), 1)
+	if version < 11 {
+		ddl = strings.Replace(ddl, ",'struct-literal-layout'", "", 1)
+	}
 	if _, err := db.Exec(ddl); err != nil {
 		return err
 	}
