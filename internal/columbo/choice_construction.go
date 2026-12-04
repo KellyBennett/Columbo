@@ -89,8 +89,7 @@ func (c *choiceConstruction) receipt(kind string, node ast.Node) Source {
 	return c.owner.nodeSource(kind, node, Detail{Subject: c.owner.symbol})
 }
 func (c *choiceConstruction) spelling(node ast.Node) string {
-	f := c.owner.file
-	return string(f.data[f.tf.Offset(node.Pos()):f.tf.Offset(node.End())])
+	return c.owner.file.text(node)
 }
 
 func (c *choiceConstruction) receipts() []Source {
