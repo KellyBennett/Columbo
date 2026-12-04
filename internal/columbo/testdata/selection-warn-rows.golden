@@ -20,7 +20,7 @@
 [case_declarations] case_id | declaration_id | role
 "C-92ebcdd20a" | 1 | "primary"
 
-[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure
+[case_failures] case_id | ordinal | check_id | ask | source_kind | file_id | start_line | end_line | start_offset | end_offset | quote | cure | repeats_file_id | repeats_start_line | repeats_end_line
 
 [case_guidance] case_id | kind | ordinal | item
 "C-92ebcdd20a" | "avoid" | 0 | "Moving only the switch into a helper that still exposes concrete implementation details to the caller."

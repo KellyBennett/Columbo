@@ -465,7 +465,9 @@ func (a *engine) newCase(d *declaration, smell, key string) (*Case, error) {
 	if a.config.Severity[smell] == "off" {
 		return nil, nil
 	}
-	return a.identifiedCase(a.sourceCase(smell, d.declReceipt()), key)
+	c, err := a.identifiedCase(a.sourceCase(smell, d.declReceipt()), key)
+	a.crossReference(c, d)
+	return c, err
 }
 func (a *engine) sourceCase(smell string, source Source) *Case {
 	severity := a.config.Severity[smell]

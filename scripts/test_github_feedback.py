@@ -330,6 +330,16 @@ class FeedbackTests(unittest.TestCase):
                       f"- {REPETITION_ASK} `second.go` lines 30 to 38: `func Second(items []int) int {{`. "
                       "Cure: Extract Function.", body)
 
+    def test_a_failure_names_the_copy_it_repeats(self):
+        add_failure(self.head, LONG_FUNCTION, 0, 12, "for _, item := range items {", check="EC-2",
+                    ask=REPETITION_ASK, cure="Extract Function.", end_line=20)
+        edit(self.head, "INSERT INTO files(path) VALUES ('second.go')",
+             "UPDATE case_failures SET repeats_file_id=(SELECT id FROM files WHERE path='second.go'),"
+             " repeats_start_line=40, repeats_end_line=48")
+        body = self.rendered(LONG_FUNCTION)
+        self.assertIn(f"- {REPETITION_ASK} Lines 12 to 20 repeat `second.go` lines 40 to 48: "
+                      "`for _, item := range items {`. Cure: Extract Function.\n", body)
+
     def test_finding_comment_carries_marker_evidence_and_reaction_prompt(self):
         pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
         output = self.run_feedback(pull_request)

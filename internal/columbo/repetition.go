@@ -19,7 +19,6 @@ type spelledToken struct {
 }
 
 func (a *engine) repetitionFailure(s Source, cure string) Failure {
-	s = a.fromOwner(s)
 	return Failure{Check: repetitionCheck, Ask: repetitionAsk, Source: s, Quote: a.fileAt(s.File).quote(s), Cure: cure}
 }
 
@@ -27,17 +26,54 @@ func (a *engine) fromOwner(s Source) Source {
 	if s.Declaration == nil {
 		return s
 	}
-	f := a.fileAt(s.File)
 	for _, d := range a.declarations {
 		if d.ref() == *s.Declaration {
-			if start := f.tf.Offset(d.syntax.span.Pos()); start > s.StartOffset {
-				clamped := f.receipt(s.Kind, d.syntax.span.Pos(), f.tf.Pos(s.EndOffset), s.Detail)
-				clamped.Declaration = s.Declaration
-				return clamped
-			}
+			return d.clamp(s)
 		}
 	}
 	return s
+}
+
+func (d *declaration) clamp(s Source) Source {
+	f := d.file
+	start, end := max(f.tf.Pos(s.StartOffset), d.syntax.span.Pos()), min(f.tf.Pos(s.EndOffset), d.syntax.span.End())
+	clamped := f.receipt(s.Kind, start, end, s.Detail)
+	clamped.Declaration = s.Declaration
+	return clamped
+}
+
+func (d *declaration) overlaps(s Source) bool {
+	f := d.file
+	return s.File == f.rel && s.StartOffset < f.tf.Offset(d.syntax.span.End()) && s.EndOffset > f.tf.Offset(d.syntax.span.Pos())
+}
+
+var crossReferencedSmells = []string{"long-function", "high-cognitive-complexity", "feature-envy"}
+
+func (a *engine) crossReference(c *Case, d *declaration) {
+	if c == nil || !slices.Contains(crossReferencedSmells, c.Smell) {
+		return
+	}
+	for _, group := range a.duplicateGroups {
+		for _, local := range group.sources {
+			if d.overlaps(local) {
+				c.Failures = append(c.Failures, a.repeatedBy(d.clamp(local), group.sources)...)
+			}
+		}
+	}
+}
+
+func (a *engine) repeatedBy(local Source, copies []Source) []Failure {
+	failures := []Failure{}
+	for _, other := range copies {
+		if other.File == local.File && other.StartOffset <= local.StartOffset && other.EndOffset >= local.EndOffset {
+			continue
+		}
+		repeat := a.fromOwner(other)
+		f := a.repetitionFailure(local, a.repetitionCure([]Source{local, repeat}))
+		f.Repeats = &repeat
+		failures = append(failures, f)
+	}
+	return failures
 }
 
 func (a *engine) fileAt(rel string) *file {

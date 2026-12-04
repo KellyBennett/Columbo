@@ -211,9 +211,17 @@ def lines_text(start, end):
     return f"lines {start} to {end}" if end > start else f"line {start}"
 
 
+def place(path, start, end, case_path):
+    lines = lines_text(start, end)
+    return lines if path == case_path else f"`{path}` {lines}"
+
+
 def failure_text(failure, case_path):
-    lines = lines_text(failure.line, failure.end_line)
-    where = lines.capitalize() if failure.path == case_path else f"`{failure.path}` {lines}"
+    where = place(failure.path, failure.line, failure.end_line, case_path)
+    if failure.repeats_path:
+        verb = "repeat" if failure.end_line > failure.line else "repeats"
+        where += f" {verb} " + place(failure.repeats_path, failure.repeats_line, failure.repeats_end_line, case_path)
+    where = where[:1].upper() + where[1:]
     cure = failure.cure if failure.cure.endswith(".") else failure.cure + "."
     return f"{failure.ask} {where}: {code_span(failure.quote)}. Cure: {cure}"
 
@@ -388,6 +396,11 @@ def settle(existing, cleared, if_denied):
     return cleared
 
 
+def relocated(failure, working_directory):
+    repeats = failure.repeats_path and repository_path(working_directory, failure.repeats_path)
+    return dataclasses.replace(failure, path=repository_path(working_directory, failure.path), repeats_path=repeats)
+
+
 def read_cases(path, working_directory):
     with open_snapshot(path) as snapshot:
         db = snapshot.db
@@ -414,8 +427,7 @@ def read_cases(path, working_directory):
                 metrics=tuple(snapshot.metrics(row["id"])), guidance=tuple(snapshot.guidance_items(row["id"])),
                 evidence=tuple(snapshot.supporting_evidence(row["id"])),
                 first_limit=Limit(*limit) if limit else None, receipts=receipts,
-                failures=tuple(dataclasses.replace(failure, path=repository_path(working_directory, failure.path))
-                               for failure in snapshot.failures(row["id"])))
+                failures=tuple(relocated(failure, working_directory) for failure in snapshot.failures(row["id"])))
         return cases
 
 

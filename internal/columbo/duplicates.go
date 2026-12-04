@@ -164,7 +164,7 @@ func (c *Case) duplicateEvidence(sources []Source, threshold int) {
 func (c *Case) everyCopy(a *engine, sources []Source) {
 	cure := a.repetitionCure(sources)
 	for _, s := range sources {
-		c.Failures = append(c.Failures, a.repetitionFailure(s, cure))
+		c.Failures = append(c.Failures, a.repetitionFailure(a.fromOwner(s), cure))
 	}
 	if len(sources) >= extractionWelcomeCopies {
 		c.Avoid = slices.DeleteFunc(c.Avoid, func(line string) bool { return line == boilerplateAvoid })
