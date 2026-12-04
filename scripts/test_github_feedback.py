@@ -25,6 +25,7 @@ HEAD_SHA = "c" * 40
 PARAMETERS = "C-ad03ea5957"
 LONG_FUNCTION = "C-b10bccb46b"
 FEATURE_ENVY = "C-4063b2b57c"
+DEPENDENCIES = "C-4fb5041cb7"
 COLLABORATOR_ASK = "Is the collaborator received rather than built?"
 
 
@@ -277,6 +278,43 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn(("create-review", "all.go", None), pull_request.writes)
 
     # The comment
+
+    def rendered(self, case_id):
+        return feedback.render(feedback.Finding(self.cases()[case_id], feedback.Change.INTRODUCED))
+
+    def require_order(self, body, *markers):
+        positions = [body.index(marker) for marker in markers]
+        self.assertEqual(sorted(positions), positions, markers)
+
+    def test_a_finding_leads_with_its_failures_and_counts_last(self):
+        add_failure(self.head, DEPENDENCIES, 0, 14, "client := store.NewClient(cfg)")
+        body = self.rendered(DEPENDENCIES)
+        case = self.cases()[DEPENDENCIES]
+        bullet = f"- {COLLABORATOR_ASK} Line 14: `client := store.NewClient(cfg)`. Cure: Inject Dependency."
+        self.require_order(body, f"**Columbo: excessive-dependencies** in `{case.symbol}` (introduced)",
+                           f"FAIL, case `{DEPENDENCIES}`.", bullet, f"**{feedback.LEADS_TITLE}**", "**Avoid**",
+                           case.why, case.diagnosis, case.metrics[0], "<details><summary>Evidence</summary>",
+                           feedback.READING_NOTE, feedback.REACTION_PROMPT)
+        self.assertNotIn("LC-1", body)
+
+    def test_a_finding_with_no_failures_keeps_every_section_in_the_new_order(self):
+        body = self.rendered(DEPENDENCIES)
+        case = self.cases()[DEPENDENCIES]
+        self.require_order(body, f"FAIL, case `{DEPENDENCIES}`.", f"**{feedback.LEADS_TITLE}**", "**Avoid**",
+                           case.why, case.diagnosis, case.metrics[0], "<details><summary>Evidence</summary>")
+        self.assertIn(f"FAIL, case `{DEPENDENCIES}`.\n\n**{feedback.LEADS_TITLE}**", body)
+
+    def test_avoid_lists_catalog_lines_then_misfactorings(self):
+        body = self.rendered(DEPENDENCIES)
+        self.require_order(body, "- Treating a lower dependency score as proof of a better design.",
+                           "- Moving construction into a helper the unit still calls.")
+
+    def test_a_failure_elsewhere_names_its_file_and_quotes_backticks_safely(self):
+        edit(self.head, "INSERT INTO files(path) VALUES ('store/client.go')")
+        add_failure(self.head, DEPENDENCIES, 0, 7, "x := `raw`", cure="Inject Dependency")
+        edit(self.head, "UPDATE case_failures SET file_id=(SELECT id FROM files WHERE path='store/client.go')")
+        body = self.rendered(DEPENDENCIES)
+        self.assertIn(f"- {COLLABORATOR_ASK} `store/client.go` line 7: `` x := `raw` ``. Cure: Inject Dependency.\n", body)
 
     def test_finding_comment_carries_marker_evidence_and_reaction_prompt(self):
         pull_request = FakePullRequest([dict(filename="all.go", patch=patch_adding(26))])
