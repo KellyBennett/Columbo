@@ -136,7 +136,15 @@ func (d flagDecision) ownerDomain(recv types.Type) (string, bool) {
 	if !ok || !file.modulePackage(owner.Obj().Pkg()) {
 		return "", false
 	}
-	return "flag:" + file.packagePath() + ":" + canonicalType(owner, nil), true
+	return flagDomainName(owner, file.packagePath()), true
+}
+
+func flagDomainName(owner *types.Named, deciding string) string {
+	name := "flag:" + canonicalType(owner, nil)
+	if owner.Obj().Pkg().Path() != deciding {
+		name += "@" + deciding
+	}
+	return name
 }
 
 func (d flagDecision) sameDomain(domain string) bool {

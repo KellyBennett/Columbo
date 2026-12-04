@@ -31,6 +31,7 @@ func TestKindFlagAcceptance(t *testing.T) {
 			require.Equal(t, scenario.quote, got.Quote)
 			require.Equal(t, "source.go", got.Source.File)
 			require.Equal(t, 3, got.Source.StartLine)
+			require.Equal(t, "flag:fixture.Shape", got.Source.Detail.Subject)
 			got.Source, got.Quote = Source{}, ""
 			require.Equal(t, wantKindFlag, got)
 		})
@@ -81,6 +82,15 @@ func TestKindFlagSitesCountPerPackage(t *testing.T) {
 			require.Len(raw, h.investigate(dir, scopeConfig(variantSmell)).Cases, x.want)
 		})
 	}
+}
+
+func TestKindFlagDomainNamesTheDecidingPackage(t *testing.T) {
+	h := &testHarness{T: t}
+	shapes := "package shapes\ntype Shape struct { Round bool }\n"
+	lib := "package lib\nimport \"fixture/shapes\"\nfunc Area(s shapes.Shape) int {if s.Round {return 1}; return 2}\nfunc Perimeter(s shapes.Shape) int {if s.Round {return 1}; return 2}\n"
+	dir := h.module(map[string]string{"shapes/shapes.go": shapes, "lib/lib.go": lib})
+	c := h.one(h.investigate(dir, scopeConfig(variantSmell)), variantSmell)
+	require.Equal(t, "flag:fixture/shapes.Shape@fixture/lib", c.Failures[0].Source.Detail.Subject)
 }
 
 func TestTypedKindSwitchCarriesNoKindFlagFailure(t *testing.T) {
