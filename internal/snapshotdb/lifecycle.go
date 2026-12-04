@@ -14,11 +14,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 11
+const SchemaVersion = 12
 const oldestReadableSchemaVersion = 9
 const SQLiteApplicationID = 0x434c4d42
 
 var schemaAdditions = map[int][]string{10: {"case_failures", "source_config_adapter_patterns", "source_config_adapters"}}
+var schemaSmellAdditions = map[int][]string{11: {"forwarding-function"}, 12: {"struct-literal-layout"}}
 
 //go:embed schema.sql
 var sqliteSchema string
@@ -120,9 +121,7 @@ func createSnapshotSchema(db snapshotQuery) error {
 }
 func createSnapshotSchemaVersion(db snapshotQuery, version int) error {
 	ddl := strings.Replace(sqliteSchema, reportVersionCheck(SchemaVersion), reportVersionCheck(version), 1)
-	if version < 11 {
-		ddl = strings.Replace(ddl, ",'struct-literal-layout'", "", 1)
-	}
+	ddl = schemaWithEarlierSmells(ddl, version)
 	if _, err := db.Exec(ddl); err != nil {
 		return err
 	}
@@ -131,6 +130,14 @@ func createSnapshotSchemaVersion(db snapshotQuery, version int) error {
 	}
 	_, err := db.Exec(fmt.Sprintf("PRAGMA application_id=%d; PRAGMA user_version=%d", SQLiteApplicationID, version))
 	return err
+}
+func schemaWithEarlierSmells(ddl string, version int) string {
+	for later := version + 1; later <= SchemaVersion; later++ {
+		for _, smell := range schemaSmellAdditions[later] {
+			ddl = strings.Replace(ddl, ",'"+smell+"'", "", 1)
+		}
+	}
+	return ddl
 }
 func reportVersionCheck(version int) string {
 	return fmt.Sprintf("CHECK (schema_version = %d)", version)

@@ -8,6 +8,7 @@ type advice struct {
 }
 
 var adviceCatalog = map[string]advice{
+	forwardingSmell:             forwardingAdvice,
 	commentSmell:                commentAdvice,
 	literalLayoutSmell:          literalLayoutAdvice,
 	variantSmell:                variantAdvice,

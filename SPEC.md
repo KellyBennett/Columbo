@@ -347,10 +347,10 @@ Provisional entries are permitted during dogfooding. Before public v1 release, e
 ### SK-001: the composition root is outside most rules
 
 - **Status:** `revised`.
-- **Decision:** Declarations in a package named `main`, or in a package whose import path has a `cmd` segment, take part only in `prose-comment`, `duplicate-code`, and `struct-literal-layout`. The exempt set is data (`compositionRootSmells`), read by the one scope check every rule asks.
+- **Decision:** Declarations in a package named `main`, or in a package whose import path has a `cmd` segment, take part only in `prose-comment`, `duplicate-code`, `forwarding-function`, and `struct-literal-layout`. The exempt set is data (`compositionRootSmells`), read by the one scope check every rule asks.
 - **Rationale:** Wiring code trips metrics with nothing to cure. In a seeded random sample of 60 posted findings from one private Go service, 6 of the 10 under `cmd/` were post-less. Duplicate code stays on because repeated seed fixtures still cost a coordinated edit; prose comments stay on because the comment policy does not depend on package role.
 - **Applicability:** No case carries this note; skipped declarations produce no case.
-- **Review note:** "Declarations in the composition root are outside every rule except prose-comment, duplicate-code, and struct-literal-layout."
+- **Review note:** "Declarations in the composition root are outside every rule except prose-comment, duplicate-code, forwarding-function, and struct-literal-layout."
 - **Human-review prompt:** "Show the human the composition-root findings a run no longer reports. Discuss whether any of them named a change that would have improved the code."
 - **Required evidence:** The post-less rate of composition-root findings in a graded pilot sample, from issue #107's audit.
 - **Resolution:** Revised from analyzing every package alike. Accepted price: up to 3 worked findings under `cmd/` in the audited sample are no longer reported.
@@ -432,6 +432,7 @@ severity:
   data-clump: fail
   cosmetic-extraction: fail
   duplicate-code: warn
+  forwarding-function: warn
   repeated-variant-decision: fail
   prose-comment: fail
   struct-literal-layout: warn
@@ -493,7 +494,7 @@ Each rule's guidance is the deterministic template below plus the rule's misfact
 
 ### Rule scope
 
-One check decides whether a file's declarations take part in a rule. A file in an excluded or generated file never takes part. A file in the **composition root** takes part only in `prose-comment`, `duplicate-code`, and `struct-literal-layout`. The composition root is every package named `main` and every package whose import path has a segment exactly equal to `cmd`, so `example.com/app/cmd/tool/wiring` is in it and `example.com/app/cmdline` is not. Composition-root declarations produce no declaration cases, and they are not occurrences for Data Clump or sites for Repeated Variant Decision or Selection + Use Coupling. SK-001 records the decision.
+One check decides whether a file's declarations take part in a rule. A file in an excluded or generated file never takes part. A file in the **composition root** takes part only in `prose-comment`, `duplicate-code`, `forwarding-function`, and `struct-literal-layout`. The composition root is every package named `main` and every package whose import path has a segment exactly equal to `cmd`, so `example.com/app/cmd/tool/wiring` is in it and `example.com/app/cmdline` is not. Composition-root declarations are not occurrences for Data Clump or sites for Repeated Variant Decision or Selection + Use Coupling. SK-001 records the decision.
 
 ### Long Function
 
@@ -568,6 +569,16 @@ Every synchronous direct candidate call encountered in the remaining statements 
 A cluster is a maximal uninterrupted sequence of candidate calls in one statement list. Do not search subsequences or arbitrary subsets. Require at least cosmetic-min-helpers distinct helpers. Compute the arithmetic mean of members' forwarding overlaps and of all unordered distinct helper pairs' dependency Jaccard overlaps; two empty dependency sets have overlap 0. Use unrounded values for comparison; the compact summary displays overlap values with six fractional digits and SQLite stores numerically rounded report values without requiring trailing zeroes.
 
 Trigger when at least one cluster meets both overlap thresholds and expansion of the parent exceeds function-lines or cognitive-complexity. Threshold violation is independent of those smells' severity. Expand all reachable candidate call sites in the parent, not only cluster members. Produce one case per parent with every qualifying cluster and its member order, P/H sets, dependency sets, pairwise/mean overlaps, and original/expanded metrics. Virtual metrics do not independently trigger other smells. Weak names are not an additional clue in v1; they never influence enforcement.
+
+### Forwarding Function
+
+The `forwarding-function` rule reports a declaration whose body consists of exactly one `return f(...)` or `f(...)` statement. The call must resolve to a declared function or method, including an interface method. Its receiver followed by its arguments must be the declaration's receiver followed by all its parameters, each exactly once, in that order. Object identity determines the match; parentheses do not matter. Method-expression receiver arguments participate in the same sequence. Zero-input wrappers and generic calls qualify. A variadic declaration qualifies only when its target is variadic and its final slice is forwarded with `...`. Fixed-to-variadic and variadic-to-fixed adapters do not qualify.
+
+Conversions, builtins, calls through function variables, reordered or duplicated inputs, constants, derived expressions, and field delegation do not qualify. Promoted methods also count as field delegation. Direct recursion, `init` functions, the entry-point `main` function in package `main`, and blank-named declarations are excluded. Ordinary methods named `main` or `init`, and a function named `main` in a library package, are not entry points. Existing production-source, generated-file, and exclusion rules apply. The rule also runs in composition roots because the extra forwarding boundary is independent of metric size.
+
+Each case contains check `FF-1`, a physical call receipt, and a single-line call quote. Its cure is Inline Function: redirect callers before removing the declaration. Exported declarations, interface implementations, and declarations referenced as function or method values still report. The guidance requires checking their contracts and method-value receiver evaluation before editing. A required compatibility or interface boundary uses the existing justified `columbo:ignore forwarding-function -- ...` suppression. This rule does not rewrite code or prove that deleting an API is safe.
+
+The default severity is `warn` during dogfooding; `fail` and `off` use the existing severity contract. Findings remain in SQLite and advisory pull request feedback in staged mode, without adding a stage gate. The all-rule diagnostic summary and Checks publisher include them normally. Snapshot schema 11 extends the accepted case smells; readers preserve the exact schema-9 and schema-10 definitions when opening older snapshots.
 
 ## Virtual inlining
 
@@ -650,7 +661,7 @@ Pull request feedback is an opt-in, advisory adapter, separate from the gate. Wi
 
 SQLite is the sole reporting source of truth. Every analysis invocation writes one self-contained snapshot; without `--output`, the destination is a fresh `columbo-<token>.sqlite` filename in the operating system temporary directory using the random-token contract under CLI and exit codes. An explicit `--output PATH` selects that exact path. Earlier snapshots are preserved. It is an immutable analysis result for read-only consumption, not an accumulating history store, server, query service, migration framework, or complete program graph. Coverage is emitted evidence plus its supporting declarations/helpers; absence from the snapshot never proves absence from the codebase. There is no JSON export, alternate reporting mode, or parallel report renderer; optional GitHub workflow commands decorate the same stored-case summary.
 
-`report` holds one row with schema and Columbo versions; `PRAGMA user_version` matches the schema version and a dedicated Columbo application ID identifies the file. Schema version 11 adds the `struct-literal-layout` smell to the cases constraint. Readers retain the exact historical schema constraints when validating older snapshots. Readers accept snapshots from schema version 9 onward; a version 9 snapshot has no `case_failures` table and reads as cases with no failures. `summary` is a SQL view counting only unsuppressed FAIL/WARN and suppressed cases respectively. Preserve every case's original WARN/FAIL verdict even when suppressed. `files` contains unique module-relative paths; `declarations` preserves qualified symbols, including init/blank identities, and physical source coordinates.
+`report` holds one row with schema and Columbo versions; `PRAGMA user_version` matches the schema version and a dedicated Columbo application ID identifies the file. Schema version 12 adds the `struct-literal-layout` smell to the cases constraint. Readers retain the exact historical schema constraints when validating older snapshots. Readers accept snapshots from schema version 9 onward; a version 9 snapshot has no `case_failures` table and reads as cases with no failures. `summary` is a SQL view counting only unsuppressed FAIL/WARN and suppressed cases respectively. Preserve every case's original WARN/FAIL verdict even when suppressed. `files` contains unique module-relative paths; `declarations` preserves qualified symbols, including init/blank identities, and physical source coordinates.
 
 Use normalized tables for `cases`, role-bearing `case_declarations`, ordered `case_guidance`, ordered `case_failures` (with the guide check id stored so pilots can tally by check), `clues`/ordered `clue_values`, `dependencies`/`declaration_dependencies`/`dependency_receipts`, case-scoped `clusters`/`cluster_members`, `source_receipts`/both ordered expansion child tables/`clue_receipts`, `commits`/`case_history`/`case_history_files`, `suppressions`, `warnings`, and `policy_reviews`/`case_policy_reviews`. The [schema](internal/snapshotdb/schema.sql) defines the storage contract; [runnable discovery/evidence queries](docs/sqlite/) consume it. Stable evidence uses columns and child tables, not JSON payloads.
 
@@ -760,6 +771,7 @@ The repository MUST contain fixture-based tests for every observable rule above,
 | clump-closed-support | With support threshold 3, ABC in four signatures and ABCD in three yields one case over ABC supported by all four; ABCD and ABCE in three signatures each yield one case over ABC supported by all six; ABC and ABCD with identical support yields only ABCD. Repeated equal signatures at different declarations each contribute support. |
 | helper-references | Direct functions/concrete methods/generic instances resolve; first-class/multiple references, excluded callers, or implemented known interface methods disqualify as specified. |
 | helper-forwarding | With P={a,b}, helper(a,a) forwards {a}, overlap=0.5; helper(a,b) is 1; helper(a.Field,b) is 0.5; empty P is 0. Use immediate caller P at every level. |
+| forwarding-function | Public Analyze reports unchanged calls, receiver and method-expression forwarding, generic and variadic forwarding, and declarations used as values. Adapters, extra work, entry points and recursion do not report. Severity, justified suppression, saved failure evidence, and populated schema-9/schema-10 snapshots remain supported. |
 | cluster-boundaries | Opposite if branches, loop/surrounding statements, return/go/defer/literal sites never form one cluster; non-call assignments do not break a sequence; fmt.Errorf/log exceptions do not break it; custom logging calls do. |
 | maximal-clusters | A maximal cluster failing mean overlap does not trigger because a smaller subsequence would pass; two passing clusters produce one parent case with both clusters. |
 | expanded-lines | Standalone 3-line helper=3; assignment to that call=4; two standalone calls on one line with expanded lengths 2 and 3 total 5; nonexpanded surrounding tokens retain one original bucket. |

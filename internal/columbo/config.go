@@ -38,6 +38,7 @@ func Defaults() Config {
 		c.Severity[s] = "fail"
 	}
 	c.Severity["duplicate-code"] = "warn"
+	c.Severity[forwardingSmell] = "warn"
 	c.Severity[literalLayoutSmell] = "warn"
 	return c
 }
