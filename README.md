@@ -63,6 +63,8 @@ columbo ./...
 
 No configuration is required. Columbo currently analyzes production code; test files are excluded.
 
+The `swappable-parameters` rule warns when two or more parameters have the same Go type, even in a short function. Introduce distinct named types for different roles, or a parameter object for one domain concept. Intentional symmetric signatures can use a justified suppression. Set `severity.swappable-parameters` to `fail` or `off` to change the default warning.
+
 The `struct-literal-layout` rule warns when a struct literal with two or more named fields shares field lines or lists fields outside alphabetical order. It includes composition roots, package declarations and nested literals. Keep the enclosing call's arguments in place and split only the literal. If values may have effects, preserve their evaluation order. The rule offers guidance and does not rewrite code. Set `severity.struct-literal-layout` to `fail` or `off` in `.columbo.yml` to change the default warning.
 
 ### Pull request feedback

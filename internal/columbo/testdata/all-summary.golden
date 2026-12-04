@@ -3,11 +3,18 @@ CASE C-b10bccb46b fixture.LongFunction all.go:14-26
   function-lines fixture.LongFunction: 11 (limit > 10)
 CASE C-ad03ea5957 fixture.Parameters all.go:27-27
   long-parameter-list: FAIL
-  failure: Can two arguments of the same type be passed in each other's place? all.go:27: a int, b int, c int, d int, e int Cure: Introduce Parameter Object, or a named type per role.
   parameters fixture.Parameters: 5 (limit > 4)
+CASE C-113f30a244 fixture.Parameters all.go:27-27
+  swappable-parameters: WARN
+  failure: Can two arguments of the same type be passed in each other's place? all.go:27: a int, b int, c int, d int, e int Cure: Introduce Parameter Object, or a named type per role.
+  swappable-parameter-pairs fixture.Parameters: 10 (limit > 0)
 CASE C-3d6d2adfd3 fixture.Complex all.go:28-38
   high-cognitive-complexity: FAIL
   cognitive-complexity fixture.Complex: 10 (limit > 7)
+CASE C-5b05a58f43 fixture.Complex all.go:28-38
+  swappable-parameters: WARN
+  failure: Can two arguments of the same type be passed in each other's place? all.go:28: a bool, b bool Cure: Introduce Parameter Object, or a named type per role.
+  swappable-parameter-pairs fixture.Complex: 1 (limit > 0)
 CASE C-4fb5041cb7 fixture.Dependencies all.go:39-42
   excessive-dependencies: FAIL
   failure: Is the collaborator received rather than built? all.go:40: sql.Open("driver", "dsn") Cure: Inject Dependency.
@@ -37,6 +44,18 @@ CASE C-5522b4859c fixture.Parent all.go:53-56
   parameter-overlap all.go:937:member:fixture.stepTwo: 1.000000
   Policy CE-001: This rule deliberately rejects some decompositions that may represent meaningful responsibilities. This is a provisional dogfooding policy; its review note does not change the case verdict.
   Review: Show the human the parent and qualifying helpers, forwarded inputs, shared dependencies, overlap values and thresholds, and original versus expanded line and complexity metrics. Discuss whether the failure reflects the intended policy before changing code or requesting a suppression.
+CASE C-885c8a146f fixture.Parent all.go:53-56
+  swappable-parameters: WARN
+  failure: Can two arguments of the same type be passed in each other's place? all.go:53: a int, b int Cure: Introduce Parameter Object, or a named type per role.
+  swappable-parameter-pairs fixture.Parent: 1 (limit > 0)
+CASE C-4118706d73 fixture.stepOne all.go:57-64
+  swappable-parameters: WARN
+  failure: Can two arguments of the same type be passed in each other's place? all.go:57: a int, b int Cure: Introduce Parameter Object, or a named type per role.
+  swappable-parameter-pairs fixture.stepOne: 1 (limit > 0)
+CASE C-6ff1db59b8 fixture.stepTwo all.go:65-72
+  swappable-parameters: WARN
+  failure: Can two arguments of the same type be passed in each other's place? all.go:65: a int, b int Cure: Introduce Parameter Object, or a named type per role.
+  swappable-parameter-pairs fixture.stepTwo: 1 (limit > 0)
 CASE C-bd6e66f9ad fixture.<package-clause> comments.go:3-3
   prose-comment: FAIL
   failure: Does this comment say something the code cannot? comments.go:3: // This intentional omission needs an executable regression test. Cure: Delete it.
@@ -89,5 +108,5 @@ CORRELATION MPR-62fc8a57f021a4f14e846c371619c0a48b2c8e5db45e1b8882f48486779aa2cb
   lead: Review the linked selection sites, observed messages, and variant mappings before choosing a role or centralizing selection.
   Policy MPR-001 (provisional): This diagnosis is derived by correlating independently enforced evidence. The correlation itself does not add a CI failure.
   Review: Review whether the linked cases genuinely point to one role and one selection boundary. Pay particular attention to the variant-to-implementation mapping and inferred message surface.
-Columbo: 11 failed, 0 warned, 0 suppressed
+Columbo: 11 failed, 5 warned, 0 suppressed
 Database: report.sqlite

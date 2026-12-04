@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional
 import sqlite3
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 READABLE_SCHEMA_VERSIONS = range(9, SCHEMA_VERSION + 1)
 
 

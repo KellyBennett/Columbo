@@ -34,8 +34,11 @@ type Refactoring struct {
 // inspection or question that names nothing specific to find, or whose answer acts on a test, a contract, or code outside
 // the case, maps to none.
 var leadRefactorings = map[string]Refactoring{
-	"Look for cohesive responsibilities with different reasons to change.": {"Extract Function", "extract-function", PointsToward},
-	"Move behavior toward the object that owns its data.":                  {"Move Function", "move-function", Says},
+	"Introduce Parameter Object when the values form one domain concept, or introduce a distinct named type for each role.": {"Introduce Parameter Object", "introduce-parameter-object", Says},
+	"Check whether exchanging the values changes behavior before changing the API.":                                         {},
+	"Keep intentional symmetric or compatibility signatures with a justified swappable-parameters suppression.":             {},
+	"Look for cohesive responsibilities with different reasons to change.":                                                  {"Extract Function", "extract-function", PointsToward},
+	"Move behavior toward the object that owns its data.":                                                                   {"Move Function", "move-function", Says},
 
 	"Examine whether inputs form a cohesive domain object.":    {"Introduce Parameter Object", "introduce-parameter-object", PointsToward},
 	"Separate responsibilities that require different inputs.": {"Extract Function", "extract-function", Says},
