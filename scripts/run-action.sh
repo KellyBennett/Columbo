@@ -10,8 +10,16 @@ status=2
   printf 'Analyzed commit: %s\n' "$GITHUB_SHA"
   go version
 } > "$evidence/provenance.txt"
-if CGO_ENABLED=0 go -C "$GITHUB_ACTION_PATH" build -o "$analyzer" ./cmd/columbo \
-    > "$evidence/build.txt" 2>&1; then
+build_analyzer() {
+  CGO_ENABLED=0 go -C "$GITHUB_ACTION_PATH" build -o "$analyzer" ./cmd/columbo
+}
+
+if {
+  build_analyzer || {
+    printf '\nColumbo analyzer build did not succeed; retrying once.\n'
+    build_analyzer
+  }
+} > "$evidence/build.txt" 2>&1; then
   printf 'analyzer=%s\n' "$analyzer" >> "$GITHUB_OUTPUT"
   go version -m "$analyzer" >> "$evidence/provenance.txt"
   sha256sum "$analyzer" >> "$evidence/provenance.txt"
