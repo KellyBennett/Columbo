@@ -9,7 +9,7 @@ RUNNER = Path(__file__).with_name('run-action.sh').resolve()
 
 
 class ActionRunnerTests(unittest.TestCase):
-    def run_case(self, analysis_exit, build_exit=0, staged=None):
+    def run_case(self, analysis_exit, build_failures=0, staged=None):
         with tempfile.TemporaryDirectory(prefix='columbo action ') as directory:
             root = Path(directory)
             (root / 'module').mkdir()
@@ -22,6 +22,7 @@ class ActionRunnerTests(unittest.TestCase):
                                 'test "$5" = "--staged=${EXPECTED_STAGED}" || exit 2\n'
                                 'test "$6" = ./... || exit 2\n'
                                 'test "$#" = 6 || exit 2\n'
+                                'echo analysis >> "$ANALYSIS_CALLS"\n'
                                 'printf evidence > "$2"\n'
                                 'echo "analysis completed"\n'
                                 f'exit {analysis_exit}\n')
@@ -29,15 +30,22 @@ class ActionRunnerTests(unittest.TestCase):
             go = root / 'go'
             go.write_text('#!/bin/bash\n'
                           'if [[ "$1" == version ]]; then echo "go version test"; exit 0; fi\n'
-                          f'if [[ {build_exit} != 0 ]]; then echo "build failed"; exit {build_exit}; fi\n'
+                          'echo build >> "$BUILD_CALLS"\n'
+                          'if (( $(wc -l < "$BUILD_CALLS") <= BUILD_FAILURES )); then\n'
+                          '  echo "build failed"; exit 1\n'
+                          'fi\n'
                           'cp "$FAKE_ANALYZER" "$5"\n')
             go.chmod(0o755)
             output = root / 'outputs'
+            build_calls = root / 'build-calls'
+            analysis_calls = root / 'analysis-calls'
             env = dict(os.environ, PATH=f'{root}:{os.environ["PATH"]}',
                        RUNNER_TEMP=str(root), GITHUB_OUTPUT=str(output),
                        GITHUB_SHA='abc', GITHUB_ACTION_PATH=str(root),
                        GITHUB_WORKSPACE=str(root), COLUMBO_WORKING_DIRECTORY='module',
                        COLUMBO_CONFIG='settings with spaces.yml', FAKE_ANALYZER=str(analyzer),
+                       BUILD_CALLS=str(build_calls), ANALYSIS_CALLS=str(analysis_calls),
+                       BUILD_FAILURES=str(build_failures),
                        EXPECTED_STAGED='true' if staged is None else str(staged).lower())
             env.pop('COLUMBO_STAGED', None)
             if staged is not None:
@@ -46,14 +54,19 @@ class ActionRunnerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs = dict(line.split('=', 1) for line in output.read_text().splitlines())
             evidence = Path(outputs['evidence'])
-            expected = 2 if build_exit else analysis_exit
+            built = build_failures < 2
+            expected = analysis_exit if built else 2
+            self.assertEqual(build_calls.read_text().splitlines(), ['build'] * (1 if not build_failures else 2))
+            self.assertEqual(analysis_calls.read_text().splitlines() if analysis_calls.exists() else [],
+                             ['analysis'] if built else [])
             self.assertEqual(outputs['exit-code'], str(expected))
             self.assertEqual((evidence / 'exit-status.txt').read_text(), f'{expected}\n')
             self.assertTrue((evidence / 'provenance.txt').exists())
-            self.assertTrue((evidence / 'build.txt').exists())
-            self.assertEqual((evidence / 'report.sqlite').exists(), build_exit == 0)
+            build_log = (evidence / 'build.txt').read_text()
+            self.assertEqual(build_log.count('build failed'), min(build_failures, 2))
+            self.assertEqual((evidence / 'report.sqlite').exists(), built)
             self.assertFalse((evidence / 'columbo').exists())
-            if not build_exit:
+            if built:
                 self.assertIn('analysis completed', (evidence / 'report.txt').read_text())
                 analyzer_output = Path(outputs['analyzer'])
                 self.assertTrue(os.access(analyzer_output, os.X_OK))
@@ -92,8 +105,11 @@ class ActionRunnerTests(unittest.TestCase):
     def test_analysis_error_is_preserved(self):
         self.run_case(2)
 
-    def test_build_failure_records_error_without_snapshot(self):
-        self.run_case(0, build_exit=1)
+    def test_build_recovers_after_one_failed_attempt(self):
+        self.run_case(0, build_failures=1)
+
+    def test_second_build_failure_records_error_without_snapshot(self):
+        self.run_case(0, build_failures=2)
 
 
 if __name__ == '__main__':
